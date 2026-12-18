@@ -1,16 +1,30 @@
 {
-  "id": "coolcode-tool-template",
-  "title": "CoolCode Tool Starter",
-  "description": "A browser-only example that trims lines and removes exact duplicates.",
-  "category": "security",
-  "tags": ["text", "lines", "duplicates"],
-  "icon": "scan-search",
-  "url": "/coolcode-tool-template/",
-  "source": "https://github.com/jsdyer/coolcode-tool-template",
+  "id": "cinematrail",
+  "title": "Cinema Trail",
+  "description": "Compare Canadian cinemas and drive-ins, trace former movie houses and find screening calendars for your next trip.",
+  "category": "media",
+  "tags": [
+    "Canada",
+    "independent cinema",
+    "repertory cinema",
+    "theatre history",
+    "drive-in movies",
+    "movie listings",
+    "film screenings",
+    "heritage",
+    "Langley",
+    "Halifax",
+    "Toronto",
+    "Montréal",
+    "Shediac"
+  ],
+  "icon": "film",
+  "url": "/cinematrail/",
+  "source": "https://github.com/jsdyer/cinematrail",
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "local",
-    "detail": "The browser reads the text you paste and compares its lines."
+    "mode": "reference",
+    "detail": "Venue calendars, heritage registers and reporting document selected Canadian cinemas, drive-ins and former movie houses."
   }
 }

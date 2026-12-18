@@ -1,40 +1,88 @@
 <!doctype html>
-<html lang="en-CA" data-theme="forest">
+<html lang="en-CA" data-theme="marquee">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="{{DESCRIPTION}}">
-  <title>{{TITLE}} · CoolCode</title>
+  <meta name="referrer" content="no-referrer">
+  <title>Find Canadian independent cinemas, drive-ins and historic theatres · CoolCode</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
   {{VISIT_COUNTER}}
 </head>
 <body data-tool-id="{{TOOL_ID}}">
-  <a class="skip" href="#main">Skip to content</a>
-  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions ↗</a></header>
-  <main id="main">
-    <h1>{{TITLE}}</h1>
-    <p class="intro">{{DESCRIPTION}}</p>
-    {{COMMITMENTS}}
-    <section aria-labelledby="example-title">
-      <h2 id="example-title">Remove duplicate lines</h2>
-      <p>Edit the city names or paste your own list, one item per line. The first copy of each line keeps its place.</p>
-      <p id="status" role="status" aria-live="polite">3 unique lines. 1 duplicate removed.</p>
-      <div class="panels">
-        <div><label for="input">Original lines</label><textarea id="input" rows="5" maxlength="100000" spellcheck="false" placeholder="Paste one item per line">Halifax
-Langley
-Halifax
-Vancouver</textarea></div>
-        <div><label for="output">Cleaned lines</label><textarea id="output" rows="5" readonly spellcheck="false">Halifax
-Langley
-Vancouver</textarea></div>
-      </div>
-      <div class="actions"><button id="sample" type="button">Restore example</button><button id="clear" type="button">Clear</button><button id="copy" type="button" hidden>Copy result</button></div>
-      <noscript><p>This tool needs JavaScript to process your text. The source is available above.</p></noscript>
-    </section>
-    <!-- common-use-links -->
-    <aside aria-label="Privacy"><strong>Stays on your device.</strong> The browser processes your text in this tab. Reloading clears it.</aside>
-  </main>
-  <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
+<a class="skip" href="#pair">Skip to comparison</a>
+<header><a href="https://coolcode.ca/">← CoolCode.ca</a>
+  <nav aria-label="On this page"><a href="#pair">Compare</a><a href="#trail">Find a cinema</a><a href="#sources">Sources</a></nav>
+</header>
+<main>
+  <div class="mast">
+    <div>
+      <h1>{{TITLE}}</h1>
+      <p class="intro">{{DESCRIPTION}}</p>
+      {{COMMITMENTS}}
+    </div>
+    <svg class="scene" viewBox="0 0 440 182" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#543d89"/><stop offset=".63" stop-color="#fa746d"/><stop offset="1" stop-color="#ffca6c"/></linearGradient>
+        <g id="car" stroke="#28102d" stroke-width="3" stroke-linejoin="round">
+          <path d="M0 37V20l8-3 6-12Q15 1 21 1h24q6 0 8 4l6 12 7 3v17Z"/>
+          <path fill="#371e4a" d="M15 17l5-11h26l6 11Z"/><path fill="#ffdc81" d="M4 23h11v6H4zm46 0h11v6H50z"/><path stroke="#401a41" d="M24 28h18"/>
+        </g>
+        <path id="tree" d="m0 0 6-14H3l6-11H6l6-14 6 14h-3l6 11h-3l6 14Z"/>
+      </defs>
+      <path fill="url(#sky)" d="M0 164A220 164 0 1 1 440 164Z"/>
+      <circle fill="#ffe385" cx="319" cy="90" r="37"/>
+      <path fill="#98527b" d="m22 121 53-38 55 31 111-39 54 29 21-14 30 13 30-23 48 43v40H22Z"/>
+      <g fill="#302049"><path d="m5 150 36-39 51 20 59-26 92 32 45-30 35 17 74-26 43 50v17H0Z"/>
+        <use href="#tree" x="36" y="130"/><use href="#tree" x="51" y="118"/><use href="#tree" x="380" y="117"/><use href="#tree" x="362" y="122"/>
+      </g>
+      <path d="M125 144V71h105v73m-105-13 105-48m0 48L125 83" stroke="#29142e" stroke-width="6" fill="none"/>
+      <path fill="#ffefcc" stroke="#29142e" stroke-width="6" d="M91 40h168v81H91Z"/>
+      <path fill="#d04055" d="M162 58v45l40-23Z"/>
+      <path fill="#fff0be" d="m299 17 3 8 8 3-8 2-3 9-3-9-8-2 8-3ZM72 49l2 6 6 2-6 2-2 6-2-6-6-2 6-2Zm299-8 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+      <g fill="#ffbf67"><use href="#car" x="58" y="123"/><use href="#car" x="237" y="122"/></g>
+      <g fill="#8cded4"><use href="#car" x="142" y="132"/><use href="#car" x="324" y="128"/></g>
+      <g fill="#f45c68"><use href="#car" x="14" y="142"/><use href="#car" x="274" y="143"/></g>
+      <path fill="#29132e" d="M0 163h440v19H0Z"/>
+    </svg>
+  </div>
+  <p id="loading" role="status" hidden>Loading the comparison… <a href="#sources">Browse the source list</a></p>
+  <section id="pair" hidden aria-label="Compare two cinemas" tabindex="-1">
+    <div id="examples" role="group" aria-label="Suggested pairs"></div>
+    <p id="warning" role="alert" hidden>That link contains an unavailable or repeated venue. Showing the first pair.</p>
+    <div id="tickets">
+      <article><div class="pick"><label for="a">A</label><select id="a" aria-label="Cinema A"></select></div><div id="left"></div></article>
+      <article><div class="pick"><label for="b">B</label><select id="b" aria-label="Cinema B"></select></div><div id="right"></div></article>
+    </div>
+    <div class="actions"><button id="copy" type="button">Copy pair link</button><a id="bookmark" href="./">Open pair link</a><button id="print" type="button">Print pair</button><span id="feedback" role="status"></span></div>
+    <p id="caption" role="status"></p>
+  </section>
+  <section id="trail" hidden aria-labelledby="trail-title">
+    <h2 id="trail-title">Find a cinema</h2>
+    <p id="scope"></p>
+    <div class="filters">
+      <label>Search the records<input type="search" id="search" placeholder="Try Titanic, Shediac or 1937" autocomplete="off" maxlength="100"></label>
+      <label>Province<select id="province"><option value="">All provinces</option></select></label>
+      <label>Venue<select id="kind"><option value="">All venues</option></select></label>
+      <label>Status<select id="status"><option value="">Any status</option></select></label>
+      <button id="reset" type="button">Reset filters</button>
+    </div>
+    <p id="count" role="status"></p>
+    <div id="list"></div>
+  </section>
+  <section id="sources">
+    <h2>Sources &amp; coverage</h2>
+    <noscript>Turn on JavaScript for the comparison or explore the links below.</noscript>
+    <p>{{COVERAGE}} Dates on the timelines mark individual events. The first entry can be a reopening or restoration. A gap says nothing about continuous operation.</p>
+    <p>Programme links lead to venues with film listings at review. Seasonal sites can close for months. Check the venue’s dates, access and admission before leaving. Former sites are historical references only. Screen Places shows filming in the wider area. It does not imply a production used the cinema.</p>
+    <details id="directory"><summary>Venue records and calendars</summary>{{DIRECTORY}}</details>
+    <p><a href="./venues.json" download>Download the records (JSON)</a> · <a href="https://coolcode.ca/screenplaces/">Explore filming locations</a> · <a href="https://coolcode.ca/mediaechoes/">Watch historical films</a></p>
+    <p>Search stays in this tab. Pair links include both public venue IDs. Opening a schedule or source takes you to its publisher. No accounts or API keys are needed here.</p>
+  </section>
+  <!-- common-use-links -->
+</main>
+<footer><span>By Jeffrey Dyer · <a href="{{SOURCE_URL}}">Code and instructions</a></span>{{ISSUE_LINK}}</footer>
 </body>
 </html>

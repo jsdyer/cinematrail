@@ -8,6 +8,7 @@ import shutil
 import tempfile
 from urllib.parse import urlsplit
 
+from catalogue import catalogue
 from navigation import finish_navigation
 from search_metadata import add_search_metadata
 
@@ -72,7 +73,7 @@ def is_coolcode(tool):
             and tool["source"].rstrip("/") == f"https://github.com/jsdyer/{slug}")
 
 
-def render_page(page, tool, asset_prefix):
+def render_page(page, tool, asset_prefix, datasets=()):
     page = page.replace("{{ASSET_PREFIX}}", asset_prefix)
     for token, key in {"TITLE": "title", "DESCRIPTION": "description", "TOOL_ID": "id", "SOURCE_URL": "source"}.items():
         placeholder = "{{" + token + "}}"
@@ -93,7 +94,7 @@ def render_page(page, tool, asset_prefix):
         page = page.replace(placeholder, markup if on_coolcode else "")
     if re.search(r"\{\{[A-Z_]+\}\}", page):
         raise ValueError("Unresolved template placeholder in web/index.html")
-    return add_search_metadata(page, tool)
+    return add_search_metadata(page, tool, category="TravelApplication", datasets=datasets)
 
 
 def build(root=ROOT):
@@ -115,7 +116,10 @@ def build(root=ROOT):
         if common and marker not in page:
             raise ValueError("Add the common-use-links marker to the main page")
         page = page.replace(marker, f'<nav aria-label="Common uses">{links}</nav>' if common else "")
-        index.write_text(render_page(page, tool, "./"), encoding="utf-8")
+        coverage, directory, dataset = catalogue(web, tool)
+        page = page.replace("{{COVERAGE}}", coverage).replace("{{DIRECTORY}}", directory)
+        datasets = [dataset] if is_coolcode(tool) and tool["id"] == "cinematrail" else []
+        index.write_text(render_page(page, tool, "./", datasets), encoding="utf-8")
         for entry in common:
             directory = stage / entry["slug"]
             if directory.exists():

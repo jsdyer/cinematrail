@@ -1,0 +1,194 @@
+{
+  "reviewed": "2026-12-18",
+  "pairs": [
+    ["BC drive-ins", "twilight", "starlight"],
+    ["Nova Scotia", "oxford", "valley"],
+    ["Toronto originals", "revue", "fox"],
+    ["Atlantic summers", "neptune", "brackley"],
+    ["Class of 1937", "beaubien", "oxford"]
+  ],
+  "venues": [
+    {
+      "id":"twilight", "name":"Twilight Drive-In", "city":"Langley", "province":"BC",
+      "site":"Fraser Highway at 260 Street", "kind":"Drive-in", "status":"former",
+      "history":[
+        [2005,"The first cars pulled in on September 1."],
+        [2024,"The final audience filled the lot on September 30."]
+      ],
+      "source":"Daily Hive, farewell report", "record":"https://dailyhive.com/vancouver/twilight-drive-in-closed-final-goodbye",
+      "note":"Metro Vancouver’s last drive-in has closed. This intersection marks its former site.",
+      "related":["Langley filming record","vancouver","Q117210102@Q923243"]
+    },
+    {
+      "id":"starlight", "name":"Starlight Drive-In", "city":"Enderby", "province":"BC",
+      "site":"5341 Highway 97A", "kind":"Drive-in", "status":"seasonal",
+      "history":[
+        [1996,"The outdoor cinema opened in the North Okanagan."],
+        [2002,"Paul Lindquist and two partners bought the drive-in."]
+      ],
+      "source":"iNFOnews, Enderby profile", "record":"https://infonews.ca/news/6440788/enderby-drive-in-movie-theatre-the-last-of-its-kind-in-bc/",
+      "note":"The theatre announced a spring 2027 return. Check the season page before travelling.",
+      "schedule":"https://www.starlightdrivein.ca/index.html",
+      "related":["Okanagan filming records","okanagan"]
+    },
+    {
+      "id":"rio", "name":"Rio Theatre", "city":"Vancouver", "province":"BC",
+      "site":"1660 East Broadway", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1938,"Builders completed the Rio near Commercial Drive."],
+        [2012,"The Rio won its campaign to let BC cinemas serve alcohol."]
+      ],
+      "source":"Rio Theatre, About", "record":"https://riotheatre.ca/about/",
+      "note":"Look for film dates among the live events. The venue describes wheelchair access on its About page.",
+      "schedule":"https://riotheatre.ca/", "related":["Vancouver filming records","vancouver"]
+    },
+    {
+      "id":"garneau", "name":"Garneau Theatre", "city":"Edmonton", "province":"AB",
+      "site":"8712 109 Street", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1940,"The first audience saw The Great Waltz on October 24."],
+        [2011,"Metro Cinema took over the lease."]
+      ],
+      "source":"Metro Cinema, Garneau history", "record":"https://metrocinema.org/about-the-garneau-theatre/",
+      "note":"The booth supports 35 mm and newer formats. Check the individual film listing for the format.",
+      "schedule":"https://metrocinema.org/", "related":["Edmonton filming records","edmonton"]
+    },
+    {
+      "id":"broadway", "name":"Broadway Theatre", "city":"Saskatoon", "province":"SK",
+      "site":"715 Broadway Avenue", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1946,"An independent stucco movie house went up in Nutana."],
+        [1997,"Saskatoon designated the exterior and lobby as municipal heritage."]
+      ],
+      "source":"City of Saskatoon, heritage register", "record":"https://www.saskatoon.ca/heritage-register/broadway-theatre",
+      "note":"Use the theatre’s Films page to separate screenings from other events.",
+      "schedule":"https://broadwaytheatre.ca/films"
+    },
+    {
+      "id":"barber", "name":"Dave Barber Cinematheque", "city":"Winnipeg", "province":"MB",
+      "site":"Artspace, 100 Arthur Street", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1982,"The Winnipeg Film Group began screenings at the NFB’s Cinema Main. The move to Artspace came later."]
+      ],
+      "source":"Cinematheque, History", "record":"https://davebarbercinematheque.com/history/",
+      "note":"Check the calendar for film series and work by local filmmakers.",
+      "schedule":"https://davebarbercinematheque.com/", "related":["Winnipeg filming records","winnipeg"]
+    },
+    {
+      "id":"revue", "name":"Revue Cinema", "city":"Toronto", "province":"ON",
+      "site":"400 Roncesvalles Avenue", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1912,"The Revue opened with a movable screen and a stage for plays."],
+        [2007,"The Revue Film Society reopened the cinema with Some Like It Hot."]
+      ],
+      "source":"Revue Cinema, History", "record":"https://revuecinema.ca/history/",
+      "note":"Use the calendar to find a screening at the Roncesvalles cinema.",
+      "schedule":"https://revuecinema.ca/calendar/", "related":["Toronto filming records","toronto"]
+    },
+    {
+      "id":"fox", "name":"Fox Theatre", "city":"Toronto", "province":"ON",
+      "site":"Queen Street East at Beech Avenue", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1914,"A naming contest gave the cinema its first name, The Pastime."],
+        [1978,"New operators began developing a repertory programme."],
+        [2007,"A restoration brought new seats and a 1930s-style carpet."]
+      ],
+      "source":"Fox Theatre, History", "record":"https://www.foxtheatre.ca/about/history/",
+      "note":"Look for the stained glass from its Prince Edward Theatre years above the lobby doorway.",
+      "schedule":"https://www.foxtheatre.ca/", "related":["Toronto filming records","toronto"]
+    },
+    {
+      "id":"mayfair", "name":"Mayfair Theatre", "city":"Ottawa", "province":"ON",
+      "site":"Bank Street, Old Ottawa South", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1932,"The builders gave the auditorium the feel of a Spanish villa."],
+        [2008,"The City of Ottawa granted the building heritage status."]
+      ],
+      "source":"Mayfair Theatre, History", "record":"https://mayfairtheatre.ca/about/",
+      "note":"Some calendar entries are private events. Check the public showtimes.",
+      "schedule":"https://mayfairtheatre.ca/", "related":["Ottawa filming records","ottawa"]
+    },
+    {
+      "id":"beaubien", "name":"Cinéma Beaubien", "city":"Montréal", "province":"QC",
+      "site":"2396, rue Beaubien Est", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1937,"Le Beaubien opened with 400 seats on December 3."],
+        [1941,"Canadian Odeon took over and used the name Le Dauphin."],
+        [2000,"Le Dauphin closed. Neighbours organized to save the cinema."],
+        [2001,"A new team took charge under the Beaubien name."]
+      ],
+      "source":"Cinéma Cinéma, Beaubien history", "record":"https://cinemacinema.ca/en/about-cinema-beaubien",
+      "note":"Check language and subtitle details for your screening in the Beaubien schedule.",
+      "schedule":"https://cinemacinema.ca/en/cinema-beaubien/schedule", "related":["Montréal filming records","montreal"]
+    },
+    {
+      "id":"neptune", "name":"Neptune Drive-In", "city":"Pointe-du-Chêne", "province":"NB",
+      "site":"693 Route 133, near Shediac", "kind":"Drive-in", "status":"seasonal",
+      "history":[
+        [1965,"Opening night on July 3 featured The Chalk Garden."],
+        [1985,"The drive-in closed for the first time."],
+        [1990,"The projector started up again."],
+        [2022,"Screenings stopped in mid-summer."],
+        [2024,"A soft opening in May brought audiences back."]
+      ],
+      "source":"Neptune Drive-In, History", "record":"https://neptuneshediac.ca/history/",
+      "note":"The operator announced a May 2027 return. Check for updates before planning a visit.",
+      "schedule":"https://neptuneshediac.ca/"
+    },
+    {
+      "id":"brackley", "name":"Brackley Drive-In", "city":"Brackley Beach", "province":"PE",
+      "site":"Route 15", "kind":"Drive-in", "status":"seasonal",
+      "history":[
+        [1992,"The Boyle family bought and restored the drive-in. It first opened as the Parkview in the mid-1950s."]
+      ],
+      "source":"Brackley Drive-In, Our Story", "record":"https://drivein.ca/our-story",
+      "note":"Check the Now Playing page for dates. The canteen carries the 1950s theme indoors.",
+      "schedule":"https://drivein.ca/"
+    },
+    {
+      "id":"oxford", "name":"Oxford Theatre", "city":"Halifax", "province":"NS",
+      "site":"Quinpool Road", "kind":"Indoor", "status":"former",
+      "history":[
+        [1937,"The Oxford opened as a single-screen cinema."],
+        [2017,"Cineplex billed Singin’ in the Rain and Titanic for the final day, September 13."]
+      ],
+      "source":"Cineplex, farewell programme (PDF)", "record":"https://mediafiles.cineplex.com/press-releases/Cineplex%20Oxford%20Closure%20Release%20FINAL_20170831125632_0.PDF",
+      "note":"The Oxford closed as a cinema. Its final programme is an archival document.",
+      "related":["Halifax filming records","halifax"]
+    },
+    {
+      "id":"valley", "name":"Valley Drive-In", "city":"Cambridge", "province":"NS",
+      "site":"5934 Highway 1", "kind":"Drive-in", "status":"seasonal",
+      "history":[
+        [1999,"The local Lions Club brought screenings back after a break."],
+        [2012,"The projection booth went digital."],
+        [2013,"A new screen followed a year later."]
+      ],
+      "source":"Valley Drive-In, About", "record":"https://www.valleydrivein.com/about",
+      "note":"The venue lists seasonal weekend double features. Confirm the dates for your trip.",
+      "schedule":"https://www.valleydrivein.com/"
+    },
+    {
+      "id":"kings", "name":"King’s Theatre", "city":"Annapolis Royal", "province":"NS",
+      "site":"209 St George Street", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1921,"The present King’s Theatre building dates to this year."],
+        [1987,"The town took ownership and a local society formed to run it."]
+      ],
+      "source":"King’s Theatre, Our History", "record":"https://www.kingstheatre.ca/about/history/",
+      "note":"Look for the Film event type among the live performances.",
+      "schedule":"https://www.kingstheatre.ca/shows/"
+    },
+    {
+      "id":"majestic", "name":"Majestic Theatre", "city":"St. John’s", "province":"NL",
+      "site":"Duckworth Street", "kind":"Indoor", "status":"programme",
+      "history":[
+        [1918,"The building dates to the silent era. Its past uses include a movie house and a furniture store."],
+        [2026,"Walter Schroeder donated the theatre to the community."]
+      ],
+      "source":"Majestic Theatre, About", "record":"https://majestictheatrehill.com/about/",
+      "note":"The programme mixes live shows with occasional film series. Check the event type.",
+      "schedule":"https://majestictheatrehill.com/", "related":["St. John’s filming records","st-johns"]
+    }
+  ]
+}
