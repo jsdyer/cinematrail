@@ -27,15 +27,24 @@ jobs:
         run: python3 scripts/refresh_showtimes.py --archive-only
       - name: Refresh live pilot on Mondays and Thursdays
         id: live
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.include_live) || github.event_name == 'schedule' }}
         continue-on-error: true
         env:
           SHOWTIMES_API_TOKEN: ${{ secrets.SHOWTIMES_API_TOKEN }}
           MANUAL_LIVE: ${{ inputs.include_live }}
         run: |
-          weekday=$(date -u +%u)
-          if [ "$MANUAL_LIVE" = true ] || [ "$weekday" = 1 ] || [ "$weekday" = 4 ]; then
-            python3 scripts/refresh_showtimes.py --live
+          # Manual watchdog recovery also refreshes a stale pilot, but never
+          # repeats a recent successful capture on an ordinary recovery run.
+          due=$(python3 - <<'PY'
+          from datetime import datetime, timezone
+          import json
+          captured=json.load(open('web/showtimes/live.json')).get('captured_at')
+          now=datetime.now(timezone.utc)
+          age=(now-datetime.fromisoformat(captured)).total_seconds()/3600 if captured else float('inf')
+          print('yes' if age>=96 or (now.weekday() in (0,3) and age>=24) else 'no')
+          PY
+          )
+          if [ "$MANUAL_LIVE" = true ] || [ "$due" = yes ]; then
+            python3 scripts/refresh_showtimes.py --live-only
           fi
       - name: Validate and publish data
         env:

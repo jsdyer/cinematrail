@@ -59,7 +59,7 @@ def archive_refresh(start, end):
     for p in sorted((OUT/'archive').glob('*.json')):
         x=json.loads(p.read_text()); index.append({k:x[k] for k in ('date','rows','screenings','filmScreenings','cinemas','films','sha256','source')})
     if not index: raise ValueError('No archive days available')
-    write(OUT/'archive-index.json',{'source':'Showtimes API','license':'CC BY 4.0','days':index,'checked_at':datetime.now(timezone.utc).isoformat()})
+    write(OUT/'archive-index.json',{'source':'Showtimes API','license':'CC BY 4.0','days':index,'latest_date':index[-1]['date'],'checked_at':datetime.now(timezone.utc).isoformat()})
 
 class Client:
     def __init__(self, token, limit): self.token=token; self.limit=limit; self.calls=0; self.remaining=None
@@ -129,6 +129,7 @@ def live_refresh(config):
     print('Live capture:',len(result),'screenings;',client.calls,'requests')
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--live',action='store_true'); p.add_argument('--archive-only',action='store_true'); args=p.parse_args(); config=json.loads(CONFIG.read_text()); archive_refresh(config['archive_start'],datetime.now(timezone.utc).date()-timedelta(days=1))
-    if args.live:live_refresh(config)
+    p=argparse.ArgumentParser(); p.add_argument('--live',action='store_true'); p.add_argument('--archive-only',action='store_true'); p.add_argument('--live-only',action='store_true'); args=p.parse_args(); config=json.loads(CONFIG.read_text())
+    if not args.live_only:archive_refresh(config['archive_start'],datetime.now(timezone.utc).date()-timedelta(days=1))
+    if args.live or args.live_only:live_refresh(config)
 if __name__=='__main__':main()
