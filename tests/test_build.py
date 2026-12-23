@@ -23,6 +23,12 @@ class BuildTests(unittest.TestCase):
         tool.update(changes)
         (self.root / "tool.json").write_text(json.dumps(tool))
 
+    def test_showtimes_has_its_own_catalogue_canonical(self):
+        build(self.root)
+        page = (self.root / "dist/showtimes/index.html").read_text()
+        self.assertEqual(page.count('rel="canonical"'), 1)
+        self.assertIn('<link rel="canonical" href="https://coolcode.ca/cinematrail/showtimes/">', page)
+
     def test_build_is_scoped_to_web_and_escapes_metadata(self):
         (self.root / "private.txt").write_text("must not publish")
         self.edit(title='<img src=x onerror="bad()">')
