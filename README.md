@@ -27,13 +27,13 @@ Each year links to the history, register, publisher announcement or reporting be
 - **Seasonal** links to the operator for its season, programme or reopening notice. A future date is a plan as of the review.
 - **Former cinema** identifies a closed operation. Historic addresses provide context only and imply no public access.
 
-The curated directory is historical; the separate [showtimes desk](https://coolcode.ca/cinematrail/showtimes/) has cached Ottawa-area listings and national archive trends. Check the venue before travelling for dates, tickets, accessibility and age restrictions. The optional Screen Places links open regional filming records. The Langley record describes a production associated with the city. It says nothing about filming at the drive-in.
+The curated directory covers cinema history. The separate [showtimes desk](https://coolcode.ca/cinematrail/showtimes/) lets you look up past Canadian screenings and browse saved [upcoming Ottawa listings](https://coolcode.ca/cinematrail/showtimes/#now). Check the venue before travelling for dates, tickets, accessibility and age restrictions. The optional Screen Places links open regional filming records. The Langley record describes a production associated with the city. It says nothing about filming at the drive-in.
 
 ## Data and privacy
 
-[Download the reviewed edition](https://coolcode.ca/cinematrail/venues.json). The dataset contains original summaries and links. The masthead illustration is decorative. Schedules, posters and archival images are not copied into the tool.
+[Download the reviewed edition](https://coolcode.ca/cinematrail/venues.json). The dataset contains original summaries and links. The masthead illustration is decorative. The reviewed directory links to venue schedules. It excludes posters and archival images.
 
-The browser fetches the local JSON and runs the filters. Search text stays in the tab. The application saves nothing to local storage. Pair links contain the two public IDs as query parameters, so loading one exposes those IDs to the host. It loads the shared CoolCode navigation and aggregate counter. Following a source, programme or filming link opens that site. The browser loads only same-site static data; the collection API token is a GitHub Actions secret.
+The browser fetches the local JSON and runs the filters. The guide keeps searches in the tab. The archive includes the search and filters in the URL fragment, so anyone you share the link with can see them. The application saves nothing to local storage. Pair links contain the two public IDs as query parameters, so loading one exposes those IDs to the host. It loads the shared CoolCode navigation and aggregate counter. Following a source, programme or filming link opens that site. The browser loads only same-site static data. The collection API token is a GitHub Actions secret.
 
 ## Expand or customize
 
@@ -60,4 +60,12 @@ Serve the generated files over HTTP. The local preview lacks CoolCode’s shared
 
 ## Showtimes desk
 
+Choose an archived day, then search by film or cinema name. Open a cinema to see start times in its own time zone. The chart shows Canadian totals for each day. Choose a bar to change dates or select a film or cinema in the rankings to see its listings. To reproduce [Langley on December 21](https://coolcode.ca/cinematrail/showtimes/#trends?date=2026-12-21&cinema=1003806), open the linked original CSV for that date and count distinct `showtime_id` values with `cinema_id` equal to `1003806`. That gives 72 screenings.
+
+Each daily file groups screenings by cinema ID and ordered film IDs in `programmes`. Two screenings that start at the same time retain both entries. A double feature has one start and contributes to both films’ totals. The original compressed file’s SHA-256 must match the saved digest when filling in old summaries.
+
+To add new archive dates, run `python3 scripts/refresh_showtimes.py --archive-only`. The collector checks missing dates from `archive_start` in `showtimes-config.json` through yesterday UTC. Review the archive and index under `web/showtimes/`, run the checks above, then commit both and push to main. Leave the live refresh to the scheduled workflow to conserve requests.
+
 [Showtimes API](https://showtimes-api.com/) permitted public caching and non-commercial display on the free plan. The archive from December 8, 2026 is CC BY 4.0; aggregated daily counts deduplicate screening IDs and film/screening pairs. They are published listings, not attendance or complete coverage. The separate live snapshot is restricted to 25 km around Ottawa, seven days, max 65 API requests per capture, Monday and Thursday. Set the repository secret `SHOWTIMES_API_TOKEN`; it is never embedded in the application. The workflow can be manually dispatched with include_live=true; preserve quota (200 requests per rolling seven days). Failed live retrieval retains the previous capture, and expired listings are hidden. The static build does not contact the API.
+
+Visitors load saved files. The daily Canadian archive uses no API token. Live collection uses pages of 50, at least 1.1 seconds apart. It loads cinemas in the same radius as the listings and requests films for groups of up to 50 matching cinema IDs. Each run checks the weekly allowance reported by the API starting with the first listing page. If there is too little left for the full configured request budget plus two spare requests, the run stops and keeps the previous snapshot. The first page and any other attempts still count against the allowance. The refresh log breaks down successful captures by endpoint. A recovery run can also refresh a snapshot at least 96 hours old.

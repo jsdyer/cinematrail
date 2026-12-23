@@ -1,19 +1,65 @@
 <!doctype html>
-<html lang="en-CA" data-theme="marquee"><head>
+<html lang="en-CA" data-theme="marquee">
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Browse cached Ottawa cinema listings and explore Canada's daily archived film screenings.">
-<meta name="referrer" content="no-referrer"><title>Showtimes &amp; cinema trends · Cinema Trail</title>
+<meta name="description" content="Search past Canadian movie screenings by date, cinema and film. Compare daily totals or find upcoming Ottawa showtimes and booking links.">
+<meta name="referrer" content="no-referrer"><title>Canadian movie showtimes archive and Ottawa listings · Cinema Trail</title>
 <link rel="canonical" href="https://coolcode.ca/cinematrail/showtimes/">
-<link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="showtimes.css"><script type="module" src="showtimes.mjs"></script>
-</head><body><header><a href="../">← Cinema Trail</a><a href="https://coolcode.ca/">CoolCode.ca</a></header>
-<main><p class="eyebrow">Cinema Trail / programme desk</p><h1>What's on the screen?</h1><p class="intro">Find upcoming Ottawa-area screenings, or explore how Canada's cinema programmes change from day to day.</p>
-<nav class="view-tabs" aria-label="Showtimes views"><button id="now-tab" aria-pressed="true">Now showing · Ottawa</button><button id="archive-tab" aria-pressed="false">Cinema trends · Canada</button></nav>
-<section id="now"><h2>Ottawa area · 25 km pilot</h2><p id="live-status" role="status">Opening the latest saved listings…</p><p>Listings are captured periodically, not real-time availability. Check the cinema before travelling or buying tickets. All times are local to Ottawa.</p>
-<div class="filters"><label>Day<select id="live-day"></select></label><label>Find a movie or cinema<input id="live-search" type="search" autocomplete="off" placeholder="Search titles or venues"></label><label>Cinema<select id="live-venue"><option value="">All cinemas</option></select></label></div><p id="live-count" role="status"></p><div id="listings"></div></section>
-<section id="archive" hidden><h2>Canadian cinema trends</h2><p id="archive-status" role="status">Opening archive…</p><label>Archived date<select id="archive-day"></select></label><div id="stats" class="stat-grid"></div>
-<h3>Recent daily screenings</h3><p>Select a day on the chart.</p><div id="daily-chart" class="daily-chart"></div>
-<div class="rank-grid"><section><h3>Most listed films</h3><div id="films"></div></section><section><h3>Most listed cinemas</h3><div id="venues"></div></section></div><h3>Screenings by local starting hour</h3><div id="hours" class="daily-chart"></div>
-<p><a id="source-file">Original daily archive (CSV.gz)</a> · <a href="https://showtimes-api.com/ca/archive?country=ca">Source archive</a></p>
-<p>Counts represent scheduled showtimes covered by the archive, not actual admissions, ticket sales or a complete census of cinemas. A double feature counts as one screening but can appear under multiple films. The source archive is licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; third-party film and venue rights may still apply.</p></section>
-<aside><p>Data from <a href="https://showtimes-api.com/">Showtimes API</a>. Non-commercial, cached listings; coverage varies by venue and date. Live listings do not include availability, images or prices. Search stays in your browser; no account needed.</p></aside></main>
-<footer><a href="../">Historical cinema guide</a> · <a href="https://github.com/jsdyer/cinematrail">Source &amp; instructions</a></footer></body></html>
+<link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="showtimes.css"><script type="module" src="showtimes.mjs"></script>
+</head>
+<body>
+<header><a href="../">← Cinema Trail</a><a href="https://coolcode.ca/">CoolCode.ca</a></header>
+<main>
+<div class="bill"><div><p class="eyebrow">Cinema Trail &nbsp; / &nbsp; Canada</p>
+<h1>At the movies</h1>
+<p class="intro">Look up a past screening across Canada or plan a night out in Ottawa.</p></div>
+<svg class="reel" aria-hidden="true" viewBox="0 0 270 120" fill="none">
+<g transform="translate(19 19) rotate(-8 105 50)">
+<path fill="#89ded0" d="M3 0H194V23A12 12 0 0 0 194 47V72H3V47A12 12 0 0 0 3 23Z"/>
+<path stroke="#29132e" stroke-width="3" stroke-dasharray="4 4" d="M33 0V72"/>
+</g>
+<g transform="translate(58 34) rotate(8 100 38)">
+<path fill="#ffcc70" stroke="#29132e" stroke-width="3" d="M0 0H199V26A12 12 0 0 0 199 50V76H0V50A12 12 0 0 0 0 26Z"/>
+<path stroke="#29132e" stroke-width="2" d="M16 20V10H138V66H16V56M158 10H183V20M158 66H183V56"/>
+<path stroke="#29132e" stroke-width="3" stroke-dasharray="5 4" d="M148 1V75"/>
+<path fill="#912749" id="star" d="M41 21L46 32 58 33 49 41 52 53 41 46 30 53 33 41 24 33 36 32Z"/>
+<use href="#star" x="37"/><use href="#star" x="74"/>
+<path stroke="#29132e" stroke-width="3" d="M159 21H174M159 27H174M159 37H174M159 42H174M159 55H174"/>
+</g></svg></div>
+<nav class="view-tabs" aria-label="Showtimes views">
+<button id="archive-tab" aria-controls="archive" aria-pressed="true">Canada · Archive</button>
+<button id="now-tab" aria-controls="now" aria-pressed="false">Ottawa · Upcoming</button></nav>
+<noscript>Turn on JavaScript to filter screenings or use the <a href="https://showtimes-api.com/ca/archive?country=ca">daily Canadian archive</a>.</noscript>
+<section id="archive">
+<h2>What played in Canada?</h2>
+<p id="archive-status" role="status">Opening the daily archive…</p>
+<div class="filters archive-filters">
+<label>Archived date<select id="archive-day"></select></label>
+<label>Search this date<input id="archive-search" type="search" placeholder="Try Langley or Dune" autocomplete="off" maxlength="100"></label>
+<label>Cinema<select id="archive-venue"><option value="">All cinemas</option></select></label>
+<label>Film<select id="archive-film"><option value="">All films</option></select></label>
+<button id="clear">Clear filters</button></div>
+<p id="archive-error" role="alert" hidden></p>
+<div id="edition" hidden>
+<div class="results-line"><p id="archive-count" role="status"></p><a id="permalink">Link to this selection</a></div>
+<p class="help">Past listings in each cinema’s local time. A repeated time means separate screenings were listed.</p>
+<details id="breakdown">
+<summary>Compare Canadian totals and rankings</summary>
+<div id="stats" class="stat-grid"></div>
+<h3>Daily screenings</h3><p>Choose a date to open its listings. The charts show national totals across all cinemas and films.</p>
+<div id="daily-chart" class="daily-chart"></div>
+<div class="rank-grid"><section><h3>Films by screenings</h3><div id="films"></div></section>
+<section><h3>Cinemas by screenings</h3><div id="venues"></div></section></div>
+<h3>Screenings by local starting hour</h3><div id="hours" class="daily-chart"></div>
+</details>
+<div id="past" tabindex="-1"></div>
+<nav id="pager" hidden aria-label="More archived cinemas"><button id="prev">← Previous</button><span id="page-number"></span><button id="next">Next →</button></nav>
+<p class="source"><a id="source-file">Original day (CSV.gz)</a> · <a href="https://showtimes-api.com/ca/archive?country=ca">Canadian archive</a></p>
+<p class="help">Compiled from the <a href="https://showtimes-api.com/">Showtimes API</a> archive under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We group published times by cinema and film. Each screening ID counts once, even when a double feature appears under both films. Coverage varies by date and venue. Listings don’t measure attendance. The licence covers the compilation. Theatres and TMDB retain their own rights.</p>
+</div></section>
+<section id="now" hidden><h2>Ottawa area · 25 km pilot</h2><p id="live-status" role="status">Opening the latest saved listings…</p><p class="help">Listings are saved periodically. Check the cinema for changes and ticket availability. Times are local to Ottawa.</p>
+<div class="filters live-filters"><label>Day<select id="live-day"></select></label><label>Find a movie or cinema<input id="live-search" type="search" autocomplete="off" placeholder="Search titles or venues"></label><label>Cinema<select id="live-venue"><option value="">All cinemas</option></select></label></div>
+<p id="live-count" role="status"></p><div id="listings"></div><button id="more-live" hidden>Show more screenings</button></section>
+<aside>Listings from <a href="https://showtimes-api.com/">Showtimes API</a>. Searches run in your browser. A shared archive link includes your filters and search words. No account needed.</aside>
+</main><footer><a href="../">Historical cinema guide</a> · <a href="https://github.com/jsdyer/cinematrail">Source &amp; instructions</a></footer></body></html>

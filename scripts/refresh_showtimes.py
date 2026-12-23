@@ -17,6 +17,8 @@ OUT = ROOT / 'web' / 'showtimes'
 CONFIG = ROOT / 'showtimes-config.json'
 ARCHIVE = 'https://api.showtimes-api.com/archive/showtimes/ca/'
 API = 'https://api.showtimes-api.com/v5/'
+PAGE_SIZE = 50  # Free plan maximum, also the maximum IDs per cinema_id filter.
+RESERVE = 2
 
 def write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -26,27 +28,50 @@ def write(path, value):
 def archive_summary(raw, day):
     rows = list(csv.DictReader(io.StringIO(gzip.decompress(raw).decode('utf-8-sig'))))
     if not rows: raise ValueError('Empty archive')
-    seen, films, venues, pairs, hours = set(), {}, {}, set(), Counter()
+    shows, films, venues, hours = {}, {}, {}, Counter()
     for r in rows:
-        if r['country'].lower() != 'ca' or r['showing_at'][:10] != day: raise ValueError('Unexpected country/date')
+        stamp = r['showing_at']
+        if r['country'].lower() != 'ca' or stamp[:10] != day or stamp[10:11] != 'T':
+            raise ValueError('Unexpected country/date')
         s, f, v = r['showtime_id'], r['film_id'], r['cinema_id']
         if not all((s,f,v,r['film_title'],r['cinema_name'])): raise ValueError('Incomplete archive row')
-        if s not in seen:
-            seen.add(s); hours[r['showing_at'][11:13]] += 1
-            venue = venues.setdefault(v, {'id':v,'name':r['cinema_name'],'chain':r['chain'],'count':0}); venue['count'] += 1
-        if (s,f) not in pairs:
-            pairs.add((s,f)); film = films.setdefault(f, {'id':f,'title':r['film_title'],'year':r['release_year'],'count':0}); film['count'] += 1
-    return {'date':day,'rows':len(rows),'screenings':len(seen),'filmScreenings':len(pairs),'cinemas':len(venues),'films':len(films),
+        venues.setdefault(v, {'id':v,'name':r['cinema_name'],'chain':r['chain'],'count':0})
+        films.setdefault(f, {'id':f,'title':r['film_title'],'year':r['release_year'],'count':0})
+        venue, start, billing = shows.setdefault(s, (v, stamp, {}))
+        if (venue, start) != (v, stamp):
+            raise ValueError('Conflicting venue or time for one screening')
+        position = int(r.get('billing_position') or 0)
+        if billing.setdefault(f, position) != position:
+            raise ValueError('Conflicting film billing position')
+
+    # A double bill has multiple film rows but one start. Two screens at the
+    # same theatre may share a start time, so only deduplicate by showtime ID.
+    groups = defaultdict(list)
+    for v, stamp, billing in shows.values():
+        local = datetime.fromisoformat(stamp).strftime('%H:%M')
+        line_up = tuple(sorted(billing, key=billing.get))
+        groups[v, line_up].append(local)
+        hours[local[:2]] += 1
+        venues[v]['count'] += 1
+        for f in line_up:
+            films[f]['count'] += 1
+    programmes = [[v, list(ids), sorted(times)] for (v, ids), times in sorted(groups.items())]
+    return {'date':day,'rows':len(rows),'screenings':len(shows),'filmScreenings':sum(f['count'] for f in films.values()),
+            'cinemas':len(venues),'films':len(films),'programmes':programmes,
             'hourCounts':dict(hours),'venues':sorted(venues.values(),key=lambda x:(-x['count'],x['name'])),
             'titles':sorted(films.values(),key=lambda x:(-x['count'],x['title'])), 'sha256':hashlib.sha256(raw).hexdigest(), 'source':ARCHIVE+day+'.csv.gz'}
 
 def download_day(day):
     dest = OUT / 'archive' / f'{day}.json'
-    if dest.exists(): return
+    previous = json.loads(dest.read_text(encoding='utf8')) if dest.exists() else None
+    if previous and previous.get('programmes'): return
     try:
         with urlopen(Request(ARCHIVE+day+'.csv.gz',headers={'User-Agent':'CoolCode Cinema Trail research'}),timeout=30) as response: raw=response.read(20_000_001)
         if len(raw)>20_000_000: raise ValueError('Archive file too large')
-        write(dest, archive_summary(raw,day)); print('archive',day)
+        summary = archive_summary(raw,day)
+        if previous and previous['sha256'] != summary['sha256']:
+            raise ValueError('Source archive changed during backfill; review before replacing')
+        write(dest, summary); print('archive',day)
     except HTTPError as e:
         if e.code == 404: print('archive not available',day); return
         raise
@@ -62,26 +87,51 @@ def archive_refresh(start, end):
     write(OUT/'archive-index.json',{'source':'Showtimes API','license':'CC BY 4.0','days':index,'latest_date':index[-1]['date'],'checked_at':datetime.now(timezone.utc).isoformat()})
 
 class Client:
-    def __init__(self, token, limit): self.token=token; self.limit=limit; self.calls=0; self.remaining=None
+    def __init__(self, token, limit):
+        self.token=token
+        self.limit=limit
+        self.calls=0
+        self.by_endpoint=Counter()
+        self.remaining=None
     def get(self, endpoint, params):
-        if self.calls>=self.limit or (self.remaining is not None and self.remaining<=2): raise ValueError('Pilot request budget reached; keep previous complete capture')
+        if self.calls>=self.limit or (self.remaining is not None and self.remaining<=RESERVE): raise ValueError('Pilot request budget reached; keep previous complete capture')
         if self.calls: time.sleep(1.1)
         self.calls+=1
+        self.by_endpoint[endpoint.split('/')[0]]+=1
         req=Request(API+endpoint+'?'+urlencode(params),headers={'Authorization':'Bearer '+self.token,'Accept':'application/json','User-Agent':'CoolCode Cinema Trail'})
         try:
             with urlopen(req,timeout=35) as response:
-                if response.headers.get('X-RateLimit-Limit')=='200': self.remaining=int(response.headers['X-RateLimit-Remaining'])
+                # Use the first real page as the quota check. Do not spend most
+                # of the remaining week on a capture that might never finish.
+                if response.headers.get('X-RateLimit-Limit')=='200':
+                    self.remaining=int(response.headers['X-RateLimit-Remaining'])
+                    if self.remaining < self.limit-self.calls+RESERVE:
+                        raise ValueError('Insufficient weekly allowance for a full pilot run; keep previous complete capture')
                 return json.load(response)
         except HTTPError as e: raise ValueError(f'API returned HTTP {e.code}; keep previous complete capture') from None
     def pages(self, endpoint, params):
         cursor=None; seen=set(); rows=[]
         while True:
-            body=self.get(endpoint,dict(params,per_page=50,**({'cursor':cursor} if cursor else {})))
+            body=self.get(endpoint,dict(params,per_page=PAGE_SIZE,**({'cursor':cursor} if cursor else {})))
             if not isinstance(body['data'],list): raise ValueError('Invalid page')
             rows.extend(body['data']); cursor=body.get('meta',{}).get('next_cursor')
             if not cursor:return rows
             if cursor in seen:raise ValueError('Repeated cursor')
             seen.add(cursor)
+
+def pilot_metadata(client, geo, shows):
+    # Match the same circle as the listings. Limit title pages to venues with
+    # screenings, even when those cinemas also programme films beyond this week.
+    venue_ids=sorted({str(show['cinema_id']) for show in shows})
+    cinema={str(x['id']):x for x in client.pages('cinemas',geo)}
+    if not set(venue_ids).issubset(cinema):
+        raise ValueError('Missing pilot cinema; keep previous complete capture')
+    film={}
+    for i in range(0,len(venue_ids),PAGE_SIZE):
+        params={'country':geo['country'],'cinema_id':','.join(venue_ids[i:i+PAGE_SIZE])}
+        for x in client.pages('films',params):
+            film[str(x['id'])]=x.get('title') or x.get('name')
+    return cinema,film
 
 def safe_url(s):
     if not isinstance(s,str):return None
@@ -97,11 +147,7 @@ def live_refresh(config):
     geo={'country':'CA','latitude':pilot['latitude'],'longitude':pilot['longitude'],'radius_km':pilot['radius_km']}
     shows=client.pages('showtimes',dict(geo,**{'from':start.isoformat(),'to':end.isoformat()}))
     if not shows:raise ValueError('No pilot showtimes returned; no replacement')
-    theatres=client.pages('cinemas',{'country':'CA'})
-    cinema={str(x['id']):x for x in theatres}
-    # Retrieve current film catalogue in pages. Existing archive IDs can supply names for older titles.
-    films=client.pages('films',{'country':'CA'})
-    film={str(x['id']):x.get('title') or x.get('name') for x in films}
+    cinema,film=pilot_metadata(client,geo,shows)
     for p in sorted((OUT/'archive').glob('*.json'),reverse=True)[:14]:
         for x in json.loads(p.read_text())['titles']:film.setdefault(x['id'],x['title'])
     result=[]; seen=set()
@@ -126,7 +172,7 @@ def live_refresh(config):
              'lastSeen':x.get('last_seen_at'),'audio':x.get('audio_languages') or [],'subtitles':x.get('subtitle_languages') or []})
     if not result:raise ValueError('No in-scope showtimes; no replacement')
     write(OUT/'live.json',{'source':'Showtimes API','pilot':pilot,'captured_at':datetime.now(timezone.utc).isoformat(),'from':today.isoformat(),'through':until.isoformat(),'requests':client.calls,'showtimes':sorted(result,key=lambda x:(x['startsAt'],x['cinema'],x['id']))})
-    print('Live capture:',len(result),'screenings;',client.calls,'requests')
+    print('Live capture:',len(result),'screenings;',client.calls,'requests',dict(client.by_endpoint))
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--live',action='store_true'); p.add_argument('--archive-only',action='store_true'); p.add_argument('--live-only',action='store_true'); args=p.parse_args(); config=json.loads(CONFIG.read_text())
