@@ -4,6 +4,7 @@ By Jeffrey Dyer · [Explore the cinema guide](https://coolcode.ca/cinematrail/)
 
 <!-- coolcode:guide -->
 Compare Langley’s Twilight Drive-In with Enderby’s Starlight. Twilight held its last screenings in September 2024. Starlight posts a seasonal return notice. Try the Class of 1937 pair to see how two cinemas that opened the same year took different paths in Montréal and Halifax.
+Open the showtimes desk for the Ottawa-area pilot or compare daily Canadian screening counts from the open archive.
 <!-- /coolcode:guide -->
 
 ## Try a double feature
@@ -26,19 +27,19 @@ Each year links to the history, register, publisher announcement or reporting be
 - **Seasonal** links to the operator for its season, programme or reopening notice. A future date is a plan as of the review.
 - **Former cinema** identifies a closed operation. Historic addresses provide context only and imply no public access.
 
-The directory has no live showtimes. Check the venue before travelling for dates, tickets, accessibility and age restrictions. The optional Screen Places links open regional filming records. The Langley record describes a production associated with the city. It says nothing about filming at the drive-in.
+The curated directory is historical; the separate [showtimes desk](https://coolcode.ca/cinematrail/showtimes/) has cached Ottawa-area listings and national archive trends. Check the venue before travelling for dates, tickets, accessibility and age restrictions. The optional Screen Places links open regional filming records. The Langley record describes a production associated with the city. It says nothing about filming at the drive-in.
 
 ## Data and privacy
 
 [Download the reviewed edition](https://coolcode.ca/cinematrail/venues.json). The dataset contains original summaries and links. The masthead illustration is decorative. Schedules, posters and archival images are not copied into the tool.
 
-The browser fetches the local JSON and runs the filters. Search text stays in the tab. The application saves nothing to local storage. Pair links contain the two public IDs as query parameters, so loading one exposes those IDs to the host. It loads the shared CoolCode navigation and aggregate counter. Following a source, programme or filming link opens that site. There are no external data requests on load and no API keys.
+The browser fetches the local JSON and runs the filters. Search text stays in the tab. The application saves nothing to local storage. Pair links contain the two public IDs as query parameters, so loading one exposes those IDs to the host. It loads the shared CoolCode navigation and aggregate counter. Following a source, programme or filming link opens that site. The browser loads only same-site static data; the collection API token is a GitHub Actions secret.
 
 ## Expand or customize
 
 1. Edit [web/venues.json](web/venues.json). Add an object to `venues` with a unique lowercase `id`, `name`, `city`, two-letter `province`, `site`, `kind` (Indoor or Drive-in), `status` (programme, seasonal or former), `note`, `source` label and HTTPS `record`. Supply an HTTPS `schedule` only for programme or seasonal entries. Verify the address, status and source pages.
 2. Enter `history` as an array of [year, event] pairs in chronological order. Use precise, supported years and explain which event each marks. Optional `related` is [link label, Screen Places region ID] with an optional third field for a public production and location ID. Check the region has records.
-3. Edit `pairs` to add or reorder [label, first ID, second ID] examples. The first pair opens by default. Keep existing IDs so saved links continue to work. After a full source review, set `reviewed` to its ISO date and update the scope above. Previous editions remain in Git history. Review is manual. No scheduled fetch runs here.
+3. Edit `pairs` to add or reorder [label, first ID, second ID] examples. The first pair opens by default. Keep existing IDs so saved links continue to work. After a full source review, set `reviewed` to its ISO date and update the scope above. Previous editions remain in Git history. Venue-history review is manual. The independent showtimes collector is scheduled.
 4. Run the checks below, inspect the comparison and verify the original records and programme links. Commit the reviewed source files and push to main. Successful Pages checks publish the build. Update the CoolCode catalogue, guide, dataset details and integration checks following the [release procedure](https://github.com/jsdyer/jsdyer.github.io/blob/main/docs/tool-lifecycle.md).
 
 ## Build and test
@@ -56,3 +57,7 @@ python3 -m http.server 8000 --directory dist
 ```
 
 Serve the generated files over HTTP. The local preview lacks CoolCode’s shared navigation assets. The browser checks intercept the counter, test a non-root path at four widths, and include a JavaScript-disabled source directory.
+
+## Showtimes desk
+
+[Showtimes API](https://showtimes-api.com/) permitted public caching and non-commercial display on the free plan. The archive from December 8, 2026 is CC BY 4.0; aggregated daily counts deduplicate screening IDs and film/screening pairs. They are published listings, not attendance or complete coverage. The separate live snapshot is restricted to 25 km around Ottawa, seven days, max 65 API requests per capture, Monday and Thursday. Set the repository secret `SHOWTIMES_API_TOKEN`; it is never embedded in the application. The workflow can be manually dispatched with include_live=true; preserve quota (200 requests per rolling seven days). Failed live retrieval retains the previous capture, and expired listings are hidden. The static build does not contact the API.

@@ -1,7 +1,7 @@
 {
   "id": "cinematrail",
   "title": "Cinema Trail",
-  "description": "Compare Canadian cinemas and drive-ins, trace former movie houses and find screening calendars for your next trip.",
+  "description": "Compare Canadian cinemas and drive-ins, explore Ottawa showtimes and daily Canadian screening trends.",
   "category": "media",
   "tags": [
     "Canada",
@@ -15,7 +15,7 @@
     "Langley",
     "Halifax",
     "Toronto",
-    "Montréal",
+    "Montr\u00e9al",
     "Shediac"
   ],
   "icon": "film",
@@ -24,7 +24,8 @@
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "reference",
-    "detail": "Venue calendars, heritage registers and reporting document selected Canadian cinemas, drive-ins and former movie houses."
+    "mode": "mixed",
+    "detail": "Curated venue histories, daily open Canadian screening archive and a cached Ottawa-area showtimes pilot from Showtimes API.",
+    "cadence": "Daily archive; Ottawa listings twice weekly"
   }
 }
