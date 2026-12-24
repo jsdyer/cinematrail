@@ -35,6 +35,12 @@ def check():
                 assert not errors, errors
                 if os.getenv('CAPTURE'):
                     p.screenshot(path=os.path.join(os.environ['CAPTURE'], f'{slug}-{width}.png'))
+                if width == 320:
+                    p.route('**/survey.json', lambda route: route.abort())
+                    p.reload()
+                    expect(p.locator('#error')).to_contain_text('Could not load')
+                    expect(p.locator('#tear')).to_be_disabled()
+                    expect(p.locator('#download')).to_be_visible()
                 p.close()
             server.shutdown()
         browser.close()

@@ -87,4 +87,6 @@ fetch('./survey.json').then(r=>r.json()).then(db=>{
   $('random').onclick=next;
   $('tear').onclick=()=>{if(torn)return next();torn=true;render();};
   render();
-}).catch(()=>{$('error').textContent='Could not load the archived survey. Try the linked source below.';});
+  $('game').disabled=false;
+  $('game').setAttribute('aria-busy','false');
+}).catch(()=>{$('game').setAttribute('aria-busy','false');$('error').textContent='Could not load the archived survey. Try the linked source below.';});

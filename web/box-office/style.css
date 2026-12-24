@@ -56,3 +56,5 @@ body{background:radial-gradient(ellipse at 40% 15%,#5c2451,transparent 51%),var(
 #legend b:first-child{color:#7cdbd4}
 #legend b:last-child{color:#ffcc71}
 @media(max-width:450px){#history button{font-size:.83rem}.tickets{width:100%}.tickets small{font-size:.75rem}.booth .controls{display:grid}.venues button{font-size:.9rem}}
+#game{padding:0;margin:0;border:0;min-inline-size:0}
+#game:disabled{opacity:.72}
