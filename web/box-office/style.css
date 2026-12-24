@@ -1,0 +1,58 @@
+:root{--paper:#381936;--ink:#fff3d6;--accent:#ffcb71;--flash:#ed7462}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.48 system-ui,sans-serif}
+header,footer,main{max-width:1100px;padding:1rem clamp(1rem,4vw,3rem);margin:auto}
+header,footer,.flex{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between;font-size:.9rem;font-weight:700}
+header{border-bottom:1px solid} footer{border-top:1px solid;margin-top:1rem}
+a{color:var(--accent);text-underline-offset:.23em}
+h1,h2,h3,p{margin:.55rem 0}
+h1,h2,h3{line-height:1.07;text-wrap:balance}
+h1{font:bold clamp(2.35rem,7vw,5.4rem)/.98 Georgia,serif;letter-spacing:-.05em}
+h2{font-size:clamp(1.35rem,3.6vw,2rem)}
+.eyebrow{font:bold .83rem/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.065em;color:var(--accent)}
+.lead{font-size:clamp(1.02rem,2vw,1.25rem);max-width:67ch}
+section,.controls,.notes{margin:1.4rem 0}
+.notes{padding-top:1rem;border-top:1px solid;font-size:.93rem;overflow-wrap:anywhere}
+.notes p{max-width:85ch}
+.controls{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end}
+.controls label{flex:1 0 min(100%,9rem);display:grid;gap:.25rem;min-width:0;font-weight:650}
+button,input,select{min-height:44px;max-width:100%;min-width:0;border:2px solid #302039;border-radius:.45rem;padding:.45rem .68rem;background:#fffaf1;color:#291d30;font:inherit}
+button,select{cursor:pointer}
+button{font-weight:750}
+button:hover:not(:disabled),button[aria-pressed=true],button.primary{background:var(--flash);color:#241d29;border-color:#301f2a}
+button:hover:not(:disabled){text-decoration:underline;text-underline-offset:.18em}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid #0769dc;outline-offset:3px;box-shadow:0 0 0 4px white}
+small{font-size:.87rem}
+#error:empty,[hidden]{display:none!important}
+#evidence{margin:.8rem 0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1{font-style:italic;color:#ffd989}
+body{background:radial-gradient(ellipse at 40% 15%,#5c2451,transparent 51%),var(--paper)}
+.booth{border:2px solid #f9be70;padding:1.15rem clamp(.7rem,4vw,2rem) 1.4rem;background:#220f26;box-shadow:0 0 32px #ffb96e17,inset 0 0 18px #cc3d441f;border-radius:1rem;text-align:center}
+.booth::before{content:"";display:block;background:radial-gradient(circle closest-side,#fff4c3 55%,#ffb045 65%,transparent 100%) center/27px 12px repeat-x;height:13px;margin:0 0 1rem}
+.booth .controls{text-align:left;margin-top:0}
+.venues,.tickets{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;max-width:38rem;margin:1rem auto}
+.venues button{background:#432343;color:#fff2dc;border:2px solid #995071;padding:.5rem .2rem;min-width:0}
+.venues button[aria-pressed=true]{background:#ffd47e;border-color:white;color:#241d29}
+.venues svg{display:block;margin:auto;width:min(100%,144px)}
+.tickets{transform:rotate(-1.1deg);width:89%;gap:0}
+.tickets div{background:radial-gradient(circle at 0% 50%,transparent 8px,#ffdf91 9px);color:#361933;padding:.65rem}
+.tickets div+div{border-left:3px dashed #381936;background:radial-gradient(circle at 100% 50%,transparent 8px,#ffdf91 9px)}
+.tickets b{display:block;font:bold clamp(1.5rem,4vw,2.15rem) Georgia}
+.tickets small{font:bold .87rem monospace;letter-spacing:.06em}
+.torn div:last-child{transform:translate(6%,9%) rotate(4deg);transition:transform .35s}
+#tear{font-size:1.05rem;margin-top:.5rem}
+#verdict strong{display:block;color:#ffe197;font-size:1.45rem}
+#comparison{margin-bottom:.95rem}
+#history button{display:grid;grid-template-columns:6em minmax(0,1fr);gap:.2rem;align-items:center;width:100%;background:transparent;border-radius:0;border:0;border-top:1px solid #885479;color:var(--ink);text-align:left;padding:.7rem .2rem;font-variant-numeric:tabular-nums}
+#history button>strong{grid-row:1/3}
+#history button[aria-pressed=true]{background:#642950;outline:1px solid #ffcf80}
+#history span{display:grid;grid-template-columns:1fr 7em;align-items:center;text-align:right;gap:.45rem}
+#history i{background:#7cdbd4;height:.72rem;border-radius:0 3px 3px 0}
+#history span+span i{background:#ffcc71}
+#legend b:first-child{color:#7cdbd4}
+#legend b:last-child{color:#ffcc71}
+@media(max-width:450px){#history button{font-size:.83rem}.tickets{width:100%}.tickets small{font-size:.75rem}.booth .controls{display:grid}.venues button{font-size:.9rem}}

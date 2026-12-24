@@ -1,7 +1,7 @@
 {
   "id": "cinematrail",
   "title": "Cinema Trail",
-  "description": "Compare Canadian cinemas and drive-ins, explore Ottawa showtimes and daily Canadian screening trends.",
+  "description": "Compare Canadian cinemas and drive-ins, play the $15 ticket game and explore Ottawa showtimes and national screening trends.",
   "category": "media",
   "tags": [
     "Canada",
@@ -15,8 +15,11 @@
     "Langley",
     "Halifax",
     "Toronto",
-    "Montr\u00e9al",
-    "Shediac"
+    "Montréal",
+    "Shediac",
+    "movie ticket prices",
+    "drive-in ticket game",
+    "paid admissions"
   ],
   "icon": "film",
   "url": "/cinematrail/",
@@ -25,7 +28,7 @@
   "access": "browser",
   "data_info": {
     "mode": "mixed",
-    "detail": "Curated venue histories, daily open Canadian screening archive and a cached Ottawa-area showtimes pilot from Showtimes API.",
+    "detail": "Venue histories, the Canadian screening archive, a Showtimes API pilot and archived Statistics Canada ticket prices and admissions.",
     "cadence": "Daily archive; Ottawa listings twice weekly"
   }
 }

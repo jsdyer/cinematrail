@@ -5,7 +5,14 @@ By Jeffrey Dyer · [Explore the cinema guide](https://coolcode.ca/cinematrail/)
 <!-- coolcode:guide -->
 Compare Langley’s Twilight Drive-In with Enderby’s Starlight. Twilight held its last screenings in September 2024. Starlight posts a seasonal return notice. Try the Class of 1937 pair to see how two cinemas that opened the same year took different paths in Montréal and Halifax.
 Open the showtimes desk for the Ottawa-area pilot or compare daily Canadian screening counts from the open archive.
+At the ticket window, try $15 in 2003–04. The national average left 10 cents at an indoor theatre. At a drive-in, you were 8 cents short.
 <!-- /coolcode:guide -->
+
+## Two tickets, please
+
+[Play at the ticket window](https://coolcode.ca/cinematrail/box-office/) or switch to admissions. [Statistics Canada table 21-10-0142-01](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2110014201) covers 1996–97 through 2004–05. Choose Canada to avoid combining provincial reporting practices. The game doubles average ticket prices in cents, compares the result to an invented budget and leaves 2001–02 unavailable. Paid admissions are published in thousands. Average prices use nominal dollars. A carload could pay differently.
+
+The [reviewed download](https://www150.statcan.gc.ca/n1/tbl/csv/21100142-eng.zip) is pinned under archive/2026-12-24/. Run `python scripts/import_survey.py` to regenerate web/box-office/survey.json. An unexpected digest or survey change requires review before adding an edition. Keep the old file. This fixed release has no scheduled requests. The game keeps controls in the URL fragment. After the regular tests and build run `python tests/check_expansion.py`. Publish through the existing Pages workflow.
 
 ## Try a double feature
 

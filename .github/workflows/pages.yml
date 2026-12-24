@@ -46,6 +46,8 @@ jobs:
           python3 -m playwright install --with-deps chromium
       - name: Check application in a browser
         run: python3 tests/browser_smoke.py
+      - name: Check the interactive archive on phones and desktop
+        run: python3 tests/check_expansion.py
       - name: Save browser screenshots
         if: always()
         uses: actions/upload-artifact@v7

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Play the $15 Canadian cinema ticket game · Cinema Trail</title>
+<meta name="description" content="You’ve got $15 for two seats. Step up to the window and see how far it went.">
+<link rel="canonical" href="https://coolcode.ca/cinematrail/box-office/">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+<script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
+</head>
+<body data-tool-id="cinematrail">
+<header><a href="../">← Cinema Trail</a><a href="https://coolcode.ca/">CoolCode.ca</a></header>
+<main>
+<div class="eyebrow">Statistics Canada · 21-10-0142-01 · <span id="edition">1996–97 to 2004–05</span></div>
+<h1>Two tickets, please</h1>
+<p class="lead">You’ve got $15 for two seats. Step up to the window and see how far it went.</p>
+<small data-coolcode-commitments>No account · No ads · <a href="/about/#our-commitments">How CoolCode works</a></small>
+<noscript>Turn on JavaScript to use the controls. The source files are linked below.</noscript>
+<p id="error" role="alert"></p>
+<section class="booth" aria-label="Vintage box office">
+<div class="controls">
+<label>Season<select id="season"></select></label>
+<label>Cash in hand (CAD)<input type="number" id="cash" min="0" max="99999" step="0.01" value="15.00"></label>
+<button id="random">Another season ↻</button>
+</div>
+<div class="venues">
+<button id="indoor" aria-pressed="false">
+<svg viewBox="0 0 144 80" aria-hidden="true"><rect x="4" y="4" width="136" height="66" fill="#602343"/><path d="M8 9h128v56H8z" fill="#ffdaa2"/><path d="M5 4h47Q42 32 21 39q14 15 11 34H5zm134 0H92q10 28 31 35-14 15-11 34h27z" fill="#cb424e"/><path d="M3 79V63q12-18 27 0 13-18 28 0 13-18 28 0 13-18 28 0 13-18 27 0v16z" fill="#34142e"/></svg>
+Movie theatre</button>
+<button id="outdoor" aria-pressed="true">
+<svg viewBox="0 0 144 80" aria-hidden="true"><path fill="#422356" d="M3 4h138v75H3z"/><circle cx="115" cy="15" r="7" fill="#ffd564"/><path d="M7 38h117L61 69z" fill="#ffa76e" opacity=".6"/><path fill="#ffdda2" d="M16 11h82v36H16z"/><path d="M11 75V62l9-4 6-10h31l6 10 9 4v13zm66 0V62l9-4 6-10h31l6 10 9 4v13z" fill="#ed7462"/><path d="M25 58l4-7h25l4 7zm66 0 4-7h25l4 7z" fill="#241d29"/><path stroke="#fff" stroke-width="4" d="M16 68h7m37 0h7m15 0h7m37 0h7"/></svg>
+Drive-in</button>
+</div>
+<div class="tickets" aria-hidden="true"><div><small>ADMIT ONE ★ A</small><b>?</b></div><div><small>ADMIT ONE ★ B</small><b>?</b></div></div>
+<button id="tear" class="primary">Tear off two tickets ↓</button>
+<div role="status" id="verdict"></div>
+</section>
+<section aria-labelledby="comparison">
+<h2 id="comparison">Compare seasons</h2>
+<div class="flex"><button id="prices" aria-pressed="true">Two tickets</button><button id="attendance" aria-pressed="false">Paid admissions</button></div>
+<p id="legend"></p>
+<div id="history"></div>
+</section>
+<section class="notes"><h2>Read the original</h2>
+<p>Canada · National averages in dollars of the day. Multiply the average ticket price by two. Your budget is part of the game. Actual theatre and carload prices varied. Several provinces combined venue types in some years, so the published categories can overlap in coverage. Paid admissions count visits and can include repeat customers.</p>
+<p id="evidence">In 2003–04, two indoor tickets averaged $14.90 and two drive-in tickets averaged $15.08. In 21100142.csv, select Canada and Average ticket prices.</p>
+<p>Captured December 24, 2026. Changes stay in this browser. The link includes your season, venue, game cash and view.</p>
+<a href="https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2110014201">Statistics Canada · 21-10-0142-01</a> · <a id="download" href="https://www150.statcan.gc.ca/n1/tbl/csv/21100142-eng.zip">Original file</a> · <a href="https://github.com/jsdyer/cinematrail#readme">Method &amp; source code</a>
+</section>
+</main>
+<footer><a href="../">← Explore Canadian cinemas</a><span>By Jeffrey Dyer · <a href="https://coolcode.ca/report/?tool=cinematrail">Report an issue</a></span></footer>
+</body></html>
