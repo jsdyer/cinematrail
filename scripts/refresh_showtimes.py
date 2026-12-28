@@ -86,6 +86,10 @@ def archive_refresh(start, end):
     if not index: raise ValueError('No archive days available')
     write(OUT/'archive-index.json',{'source':'Showtimes API','license':'CC BY 4.0','days':index,'latest_date':index[-1]['date'],'checked_at':datetime.now(timezone.utc).isoformat()})
 
+class WeeklyAllowance(ValueError):
+    """The first actual page proved the full refresh budget unavailable."""
+
+
 class Client:
     def __init__(self, token, limit):
         self.token=token
@@ -106,7 +110,7 @@ class Client:
                 if response.headers.get('X-RateLimit-Limit')=='200':
                     self.remaining=int(response.headers['X-RateLimit-Remaining'])
                     if self.remaining < self.limit-self.calls+RESERVE:
-                        raise ValueError('Insufficient weekly allowance for a full pilot run; keep previous complete capture')
+                        raise WeeklyAllowance('Insufficient weekly allowance for a full pilot run. Keep previous complete capture.')
                 return json.load(response)
         except HTTPError as e: raise ValueError(f'API returned HTTP {e.code}; keep previous complete capture') from None
     def pages(self, endpoint, params):
@@ -119,7 +123,7 @@ class Client:
             if cursor in seen:raise ValueError('Repeated cursor')
             seen.add(cursor)
 
-def pilot_metadata(client, geo, shows):
+def pilot_metadata(client, geo, shows, archived=None):
     # Match the same circle as the listings. Limit title pages to venues with
     # screenings, even when those cinemas also programme films beyond this week.
     venue_ids=sorted({str(show['cinema_id']) for show in shows})
@@ -127,6 +131,13 @@ def pilot_metadata(client, geo, shows):
     if not set(venue_ids).issubset(cinema):
         raise ValueError('Missing pilot cinema; keep previous complete capture')
     film={}
+    # Archive titles are keyed by the provider's film ID. With very few
+    # unseen IDs a direct lookup is cheaper than a full regional film list.
+    if archived:
+        required={str(fid) for show in shows for fid in show['film_ids']}
+        missing=sorted(fid for fid in required if not archived.get(fid))
+        if len(missing)<=3 and all(fid.isdecimal() for fid in missing):
+            return cinema, {fid:archived[fid] for fid in required if archived.get(fid)}
     for i in range(0,len(venue_ids),PAGE_SIZE):
         params={'country':geo['country'],'cinema_id':','.join(venue_ids[i:i+PAGE_SIZE])}
         for x in client.pages('films',params):
@@ -147,9 +158,13 @@ def live_refresh(config):
     geo={'country':'CA','latitude':pilot['latitude'],'longitude':pilot['longitude'],'radius_km':pilot['radius_km']}
     shows=client.pages('showtimes',dict(geo,**{'from':start.isoformat(),'to':end.isoformat()}))
     if not shows:raise ValueError('No pilot showtimes returned; no replacement')
-    cinema,film=pilot_metadata(client,geo,shows)
+    archived={}
     for p in sorted((OUT/'archive').glob('*.json'),reverse=True)[:14]:
-        for x in json.loads(p.read_text())['titles']:film.setdefault(x['id'],x['title'])
+        for x in json.loads(p.read_text())['titles']:
+            if x.get('title'):archived.setdefault(str(x['id']),x['title'])
+    cinema,film=pilot_metadata(client,geo,shows,archived)
+    for fid,title in archived.items():
+        if not film.get(fid):film[fid]=title
     result=[]; seen=set()
     for x in shows:
         sid=str(x['id']); vid=str(x['cinema_id']); starts=x['starts_at']; ids=[str(f) for f in x['film_ids']]
@@ -162,8 +177,11 @@ def live_refresh(config):
         if vid not in cinema or not ids:raise ValueError('Missing cinema or film identifiers')
         for fid in ids:
             if not film.get(fid):
+                if not fid.isdecimal():raise ValueError('Invalid film identifier')
                 response=client.get('films/'+fid,{})
-                v=response.get('data',response); film[fid]=v.get('title') or v.get('name')
+                v=response.get('data',response)
+                if str(v.get('id'))!=fid:raise ValueError('Incorrect film ID')
+                film[fid]=v.get('title') or v.get('name')
             if not film.get(fid):raise ValueError('No title for film')
         c=cinema[vid]; title=c.get('name') or c.get('title')
         if not title:raise ValueError('Missing cinema name')
@@ -174,8 +192,31 @@ def live_refresh(config):
     write(OUT/'live.json',{'source':'Showtimes API','pilot':pilot,'captured_at':datetime.now(timezone.utc).isoformat(),'from':today.isoformat(),'through':until.isoformat(),'requests':client.calls,'showtimes':sorted(result,key=lambda x:(x['startsAt'],x['cinema'],x['id']))})
     print('Live capture:',len(result),'screenings;',client.calls,'requests',dict(client.by_endpoint))
 
+def refresh_if_due(config, now, force=False):
+    """Prevent watchdog retries spending the first page every six hours."""
+    status=OUT/'pilot-status.json'
+    saved=json.loads((OUT/'live.json').read_text())
+    captured=saved.get('captured_at')
+    age=(now-datetime.fromisoformat(captured)).total_seconds()/3600 if captured else float('inf')
+    if not force and not (age>=96 or (now.weekday() in (0,3) and age>=24)):
+        return
+    if status.exists():
+        last=json.loads(status.read_text())
+        if last.get('retry_after') and now<datetime.fromisoformat(last['retry_after']):
+            raise WeeklyAllowance('Pilot paused until '+last['retry_after']+'. No live requests made.')
+    try:
+        live_refresh(config)
+    except WeeklyAllowance:
+        write(status,dict(state='insufficient_weekly_allowance',attempted_at=now.isoformat(),
+                          retry_after=(now+timedelta(hours=24)).isoformat()))
+        raise
+    write(status,dict(state='complete',attempted_at=now.isoformat()))
+
+
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--live',action='store_true'); p.add_argument('--archive-only',action='store_true'); p.add_argument('--live-only',action='store_true'); args=p.parse_args(); config=json.loads(CONFIG.read_text())
+    p=argparse.ArgumentParser(); p.add_argument('--live',action='store_true'); p.add_argument('--archive-only',action='store_true'); p.add_argument('--live-only',action='store_true'); p.add_argument('--scheduled-live',action='store_true'); args=p.parse_args(); config=json.loads(CONFIG.read_text())
+    if args.scheduled_live:
+        return refresh_if_due(config,datetime.now(timezone.utc),os.getenv('MANUAL_LIVE')=='true')
     if not args.live_only:archive_refresh(config['archive_start'],datetime.now(timezone.utc).date()-timedelta(days=1))
     if args.live or args.live_only:live_refresh(config)
 if __name__=='__main__':main()

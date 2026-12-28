@@ -48,16 +48,15 @@ class PilotSimulation(unittest.TestCase):
         self.http.side_effect = [
             response([late, self.show, self.show, outside]),
             response([{"id": 42, "name": "Local Cinema"}]),
-            response([{"id": 7, "title": "Feature"}]),
             response({"id": 9, "title": "Premiere"}),
         ]
         refresh.live_refresh(self.config)
         saved = json.loads(self.snapshot.read_text())
         self.assertEqual((saved["from"], saved["through"]), ("2026-12-22", "2026-12-28"))
-        self.assertEqual(saved["requests"], 4)
+        self.assertEqual(saved["requests"], 3)
         self.assertEqual(urlsplit(self.http.call_args.args[0].full_url).path, "/v5/films/9")
         self.assertEqual([(s["id"], s["titles"]) for s in saved["showtimes"]],
-                         [("1", ["Feature", "Short"]), ("2", ["Premiere"])])
+                         [("1", ["Archived name", "Short"]), ("2", ["Premiere"])])
         self.assertEqual(saved["showtimes"][1]["startsAt"], "2026-12-28T23:30:00-05:00")
 
     def test_failed_metadata_lookup_keeps_last_complete_capture(self):
@@ -69,3 +68,52 @@ class PilotSimulation(unittest.TestCase):
             refresh.live_refresh(self.config)
         self.assertEqual(self.http.call_count, 3)
         self.assertEqual(self.snapshot.read_bytes(), previous)
+
+    def test_archive_ids_avoid_large_venue_film_queries(self):
+        refresh.write(self.root / 'archive' / '2026-12-21.json', {'titles': [
+            {'id': '7', 'title': 'Feature'}, {'id': '8', 'title': 'Short'}]})
+        self.http.side_effect = [response([self.show]), response([{'id':42,'name':'Local Cinema'}])]
+        refresh.live_refresh(self.config)
+        saved=json.loads(self.snapshot.read_text())
+        self.assertEqual(saved['requests'], 2)
+        self.assertEqual(saved['showtimes'][0]['titles'], ['Feature','Short'])
+
+    def test_quota_pause_survives_watchdog_and_resumes_with_complete_capture(self):
+        from datetime import timedelta
+        now=Clock.now(timezone.utc)
+        prior=b'{"captured_at":"2026-12-16T04:30:00+00:00","showtimes":[]}'
+        self.snapshot.write_bytes(prior)
+        low = response([self.show])
+        low.headers['X-RateLimit-Remaining']='11'
+        self.http.side_effect=[low, response([self.show]), response([{'id':42,'name':'Local Cinema'}]),
+                              response([{'id':7,'title':'Movie'}, {'id':8,'title':'Extra'}])]
+        with self.assertRaises(refresh.WeeklyAllowance):
+            refresh.refresh_if_due(self.config,now)
+        for force in [True,False]:
+            with self.assertRaisesRegex(refresh.WeeklyAllowance,'No live requests'):
+                refresh.refresh_if_due(self.config,now+timedelta(hours=6),force)
+        self.assertEqual(self.http.call_count,1)
+        self.assertEqual(self.snapshot.read_bytes(),prior)
+        refresh.refresh_if_due(self.config,now+timedelta(hours=24))
+        self.assertEqual(json.loads((self.root/'pilot-status.json').read_text())['state'],'complete')
+        self.assertEqual(len(json.loads(self.snapshot.read_text())['showtimes']),1)
+
+    def test_large_set_of_new_films_still_prefers_current_titles(self):
+        refresh.write(self.root / 'archive' / '2026-12-21.json', {'titles': [
+            {'id': '7', 'title': 'Archived name'}]})
+        self.http.side_effect = [response([dict(self.show,film_ids=[7,8,9,10,11])]),
+            response([{'id':42,'name':'Local Cinema'}]),
+            response([{'id':i,'title':str(i)} for i in range(7,12)])]
+        refresh.live_refresh(self.config)
+        saved=json.loads(self.snapshot.read_text())
+        self.assertEqual(saved['showtimes'][0]['titles'],['7','8','9','10','11'])
+
+    def test_unrelated_film_response_keeps_previous_capture(self):
+        self.snapshot.write_text('previous')
+        refresh.write(self.root / 'archive' / '2026-12-21.json', {'titles': [
+            {'id': '7', 'title': 'Archive'}]})
+        self.http.side_effect = [response([self.show]), response([{'id':42,'name':'Local Cinema'}]),
+                                 response({'id':9,'title':'Unrelated'})]
+        with self.assertRaisesRegex(ValueError,'film ID'):
+            refresh.live_refresh(self.config)
+        self.assertEqual(self.snapshot.read_text(), 'previous')
