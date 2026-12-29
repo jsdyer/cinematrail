@@ -1,1 +1,1 @@
-{"attempted_at":"2026-12-28T12:43:30.434680+00:00","retry_after":"2026-12-29T12:43:30.434680+00:00","state":"insufficient_weekly_allowance"}
+{"attempted_at":"2026-12-29T13:03:35.189984+00:00","by_endpoint":{"showtimes":1},"next_credit_at":"2026-12-30T04:16:05.822982+00:00","requests":1,"required_remaining":66,"retry_after":"2026-12-30T13:03:35.189984+00:00","state":"insufficient_weekly_allowance","weekly_limit":200,"weekly_remaining":6}
