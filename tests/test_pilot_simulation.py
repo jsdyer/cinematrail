@@ -3,7 +3,7 @@ import io
 import json
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -33,6 +33,8 @@ class PilotSimulation(unittest.TestCase):
         self.enterContext(patch.object(refresh, "OUT", self.root))
         self.enterContext(patch.object(refresh, "datetime", Clock))
         self.enterContext(patch.object(refresh.time, "sleep"))
+        # Simulated captures must not look like real API usage in Actions logs.
+        self.enterContext(patch("builtins.print"))
         self.enterContext(patch.dict(refresh.os.environ, SHOWTIMES_API_TOKEN="offline"))
         self.http = self.enterContext(patch.object(refresh, "urlopen"))
         self.config = {"days_ahead": 7, "max_requests_per_refresh": 65,
@@ -79,7 +81,6 @@ class PilotSimulation(unittest.TestCase):
         self.assertEqual(saved['showtimes'][0]['titles'], ['Feature','Short'])
 
     def test_quota_pause_survives_watchdog_and_resumes_with_complete_capture(self):
-        from datetime import timedelta
         now=Clock.now(timezone.utc)
         prior=b'{"captured_at":"2026-12-16T04:30:00+00:00","showtimes":[]}'
         self.snapshot.write_bytes(prior)
@@ -117,3 +118,94 @@ class PilotSimulation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'film ID'):
             refresh.live_refresh(self.config)
         self.assertEqual(self.snapshot.read_text(), 'previous')
+
+
+    def test_weekly_balance_and_first_credit_are_saved_without_an_api_probe(self):
+        now = Clock.now(timezone.utc)
+        low = response([self.show])
+        low.headers.update({'X-RateLimit-Remaining':'18', 'X-RateLimit-Reset':'172800'})
+        self.http.return_value = low
+        with self.assertRaisesRegex(refresh.WeeklyAllowance, 'remaining 18, needed 66'):
+            refresh.refresh_if_due(self.config, now, force=True)
+        path = self.root/'pilot-status.json'
+        data = json.loads(path.read_text())
+        self.assertEqual(data['state'], 'insufficient_weekly_allowance')
+        self.assertEqual((data['weekly_limit'], data['weekly_remaining'], data['required_remaining']),
+                         (200, 18, 66))
+        self.assertEqual((data['requests'], data['by_endpoint']), (1, {'showtimes':1}))
+        self.assertEqual(data['next_credit_at'], (now+timedelta(days=2)).isoformat())
+        self.assertEqual(data['retry_after'], (now+timedelta(days=2, seconds=5)).isoformat())
+        with self.assertRaisesRegex(refresh.WeeklyAllowance, 'No live requests'):
+            refresh.refresh_if_due(self.config, now+timedelta(days=1), force=True)
+        self.assertEqual(self.http.call_count, 1)
+        self.assertEqual(json.loads(path.read_text()), data)
+        self.assertNotIn('offline', path.read_text())
+        self.assertFalse(self.snapshot.exists())
+
+    def test_429_honours_longer_retry_after_and_keeps_the_previous_snapshot(self):
+        now = Clock.now(timezone.utc)
+        prior = b'{"captured_at":"2026-12-16T04:30:00+00:00","showtimes":[]}'
+        self.snapshot.write_bytes(prior)
+        busy = HTTPError('offline', 429, 'Too Many Requests', {
+            'X-RateLimit-Limit':'200', 'X-RateLimit-Remaining':'0',
+            'X-RateLimit-Reset':'3600', 'Retry-After':'100000'}, None)
+        self.http.side_effect = [response([self.show]), busy]
+        with self.assertRaisesRegex(refresh.WeeklyAllowance, 'HTTP 429'):
+            refresh.refresh_if_due(self.config, now)
+        data = json.loads((self.root/'pilot-status.json').read_text())
+        self.assertEqual(data['weekly_remaining'], 0)
+        self.assertEqual(data['by_endpoint'], {'showtimes':1, 'cinemas':1})
+        self.assertEqual(data['retry_after'], (now+timedelta(seconds=100005)).isoformat())
+        self.assertEqual(self.snapshot.read_bytes(), prior)
+        self.assertEqual(self.http.call_count, 2)
+
+    def test_per_second_429_does_not_manufacture_a_weekly_balance(self):
+        now = Clock.now(timezone.utc)
+        self.http.side_effect = HTTPError('offline', 429, 'Too Many Requests', {
+            'X-RateLimit-Limit':'1','X-RateLimit-Remaining':'0',
+            'X-RateLimit-Reset':'1','Retry-After':'1'}, None)
+        with self.assertRaisesRegex(refresh.WeeklyAllowance,'HTTP 429'):
+            refresh.refresh_if_due(self.config,now)
+        data = json.loads((self.root/'pilot-status.json').read_text())
+        self.assertEqual(data['state'],'provider_rate_limited')
+        self.assertNotIn('weekly_remaining',data)
+        self.assertNotIn('next_credit_at',data)
+
+    def test_local_manual_flags_cannot_skip_a_saved_pause(self):
+        now = Clock.now(timezone.utc)
+        refresh.write(self.root/'pilot-status.json', dict(
+            state='insufficient_weekly_allowance', retry_after=(now+timedelta(hours=1)).isoformat()))
+        for flag in ('--live-only', '--live', '--scheduled-live'):
+            with self.subTest(flag=flag), patch.object(sys,'argv',['collector',flag]), \
+                    patch.object(refresh,'archive_refresh'), self.assertRaisesRegex(
+                        refresh.WeeklyAllowance,'No live requests'):
+                refresh.main()
+        self.http.assert_not_called()
+
+    def test_lookups_stop_on_completed_metadata_but_keep_every_screening_page(self):
+        now = Clock.now(timezone.utc)
+        def more(rows):
+            stream = io.BytesIO(json.dumps({'data':rows, 'meta':{'next_cursor':'another'}}).encode())
+            stream.headers = {'X-RateLimit-Limit':'200','X-RateLimit-Remaining':'150'}
+            return stream
+        late = dict(self.show,id=2,film_ids=[9])
+        outside = dict(late,id=3,cinema_id=99,film_ids=[10],starts_at='2026-12-29T05:00:00Z')
+        self.http.side_effect = [more([self.show]), response([late,outside]),
+            more([{'id':42,'name':'Theatre'}]),more([{'id':7,'title':'Featured'}]),
+            more([{'id':8,'title':'Also showing'},{'id':9,'title':'Second screening'}])]
+        refresh.refresh_if_due(self.config,now,force=True)
+        saved = json.loads(self.snapshot.read_text())
+        self.assertEqual([s['id'] for s in saved['showtimes']],['1','2'])
+        self.assertEqual(saved['showtimes'][0]['titles'],['Featured','Also showing'])
+        status = json.loads((self.root/'pilot-status.json').read_text())
+        self.assertEqual(status['by_endpoint'],{'showtimes':2,'cinemas':1,'films':2})
+        self.assertEqual(status['requests'],5)
+        self.assertEqual(status['state'],'complete')
+        self.assertEqual(status['weekly_remaining'],150)
+        self.assertNotIn('retry_after',status)
+
+    def test_per_capture_guard_fails_before_any_request(self):
+        for invalid in (0, True, 66, 200):
+            with self.subTest(limit=invalid), self.assertRaisesRegex(ValueError,'Pilot budget'):
+                refresh.live_refresh(dict(self.config,max_requests_per_refresh=invalid))
+        self.http.assert_not_called()

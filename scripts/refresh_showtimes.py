@@ -19,6 +19,7 @@ ARCHIVE = 'https://api.showtimes-api.com/archive/showtimes/ca/'
 API = 'https://api.showtimes-api.com/v5/'
 PAGE_SIZE = 50  # Free plan maximum, also the maximum IDs per cinema_id filter.
 RESERVE = 2
+WEEKLY_LIMIT = 200
 
 def write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,16 +88,70 @@ def archive_refresh(start, end):
     write(OUT/'archive-index.json',{'source':'Showtimes API','license':'CC BY 4.0','days':index,'latest_date':index[-1]['date'],'checked_at':datetime.now(timezone.utc).isoformat()})
 
 class WeeklyAllowance(ValueError):
-    """The first actual page proved the full refresh budget unavailable."""
+    """Pause live work and keep the last complete Ottawa capture."""
+    def __init__(self, message, *, evidence=None, retry_at=None,
+                 state="insufficient_weekly_allowance"):
+        super().__init__(message)
+        self.evidence = evidence or {}
+        self.retry_at = retry_at
+        self.state = state
+
+
+def count_header(headers, key):
+    value = headers.get(key, '')
+    if isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 8:
+        return int(value)
+    return None
 
 
 class Client:
     def __init__(self, token, limit):
+        if type(limit) is not int or not 1 <= limit <= 65:
+            raise ValueError('Pilot budget must be between 1 and 65 requests')
         self.token=token
         self.limit=limit
         self.calls=0
         self.by_endpoint=Counter()
         self.remaining=None
+        self.credit_at=None
+
+    def allowance(self, headers, observed_at, *, throttled=False):
+        # A per-second counter must never be mistaken for a weekly balance.
+        self.remaining = self.credit_at = None
+        if headers.get('X-RateLimit-Limit') != str(WEEKLY_LIMIT):
+            return
+        left = count_header(headers, 'X-RateLimit-Remaining')
+        if left is None or left > WEEKLY_LIMIT:
+            if throttled:
+                return  # Preserve Retry-After even if the weekly count is unavailable.
+            raise ValueError('Invalid weekly allowance. Keep previous complete capture.')
+        self.remaining = left
+        # Showtimes v5 gives seconds to one credit, not a full weekly reset.
+        delay = count_header(headers, 'X-RateLimit-Reset')
+        if delay is not None:
+            self.credit_at = observed_at + timedelta(seconds=delay)
+
+    def evidence(self):
+        result = dict(requests=self.calls, by_endpoint=dict(self.by_endpoint),
+                      weekly_limit=WEEKLY_LIMIT)
+        if self.remaining is not None:
+            result['weekly_remaining'] = self.remaining
+        if self.credit_at:
+            result['next_credit_at'] = self.credit_at.isoformat()
+        return result
+
+    def pause(self, message, retry_at=None):
+        evidence = self.evidence()
+        short = self.remaining is not None and self.remaining < self.limit-self.calls+RESERVE
+        if short:
+            evidence['required_remaining'] = self.limit - self.calls + RESERVE
+            message += f" Weekly remaining {self.remaining}, needed {evidence['required_remaining']}."
+        defer = [at for at in (retry_at, self.credit_at) if at is not None]
+        raise WeeklyAllowance(message, evidence=evidence,
+                              retry_at=max(defer) if defer else None,
+                              state='insufficient_weekly_allowance' if short
+                              else 'provider_rate_limited') from None
+
     def get(self, endpoint, params):
         if self.calls>=self.limit or (self.remaining is not None and self.remaining<=RESERVE): raise ValueError('Pilot request budget reached; keep previous complete capture')
         if self.calls: time.sleep(1.1)
@@ -107,18 +162,33 @@ class Client:
             with urlopen(req,timeout=35) as response:
                 # Use the first real page as the quota check. Do not spend most
                 # of the remaining week on a capture that might never finish.
-                if response.headers.get('X-RateLimit-Limit')=='200':
-                    self.remaining=int(response.headers['X-RateLimit-Remaining'])
-                    if self.remaining < self.limit-self.calls+RESERVE:
-                        raise WeeklyAllowance('Insufficient weekly allowance for a full pilot run. Keep previous complete capture.')
+                self.allowance(response.headers, datetime.now(timezone.utc))
+                if self.remaining is not None and self.remaining < self.limit-self.calls+RESERVE:
+                    self.pause('Insufficient weekly allowance for a full pilot run. Keep previous complete capture.')
                 return json.load(response)
-        except HTTPError as e: raise ValueError(f'API returned HTTP {e.code}; keep previous complete capture') from None
-    def pages(self, endpoint, params):
+        except HTTPError as e:
+            if e.code == 429:
+                at = datetime.now(timezone.utc)
+                headers = e.headers or {}
+                self.allowance(headers, at, throttled=True)
+                delay = count_header(headers, 'Retry-After')
+                self.pause('API returned HTTP 429. Keep previous complete capture.',
+                           at + timedelta(seconds=delay) if delay is not None else None)
+            raise ValueError(f'API returned HTTP {e.code}; keep previous complete capture') from None
+
+    def pages(self, endpoint, params, *, required_ids=None):
         cursor=None; seen=set(); rows=[]
+        missing = set(required_ids or ())
         while True:
             body=self.get(endpoint,dict(params,per_page=PAGE_SIZE,**({'cursor':cursor} if cursor else {})))
             if not isinstance(body['data'],list): raise ValueError('Invalid page')
             rows.extend(body['data']); cursor=body.get('meta',{}).get('next_cursor')
+            # Only metadata may stop early. Every listing page is mandatory.
+            if missing and endpoint in ('films', 'cinemas'):
+                missing.difference_update(str(row['id']) for row in body['data']
+                                          if row.get('title') or row.get('name'))
+                if not missing:
+                    return rows
             if not cursor:return rows
             if cursor in seen:raise ValueError('Repeated cursor')
             seen.add(cursor)
@@ -127,20 +197,25 @@ def pilot_metadata(client, geo, shows, archived=None):
     # Match the same circle as the listings. Limit title pages to venues with
     # screenings, even when those cinemas also programme films beyond this week.
     venue_ids=sorted({str(show['cinema_id']) for show in shows})
-    cinema={str(x['id']):x for x in client.pages('cinemas',geo)}
+    cinema={str(x['id']):x for x in client.pages('cinemas',geo,required_ids=venue_ids)}
     if not set(venue_ids).issubset(cinema):
         raise ValueError('Missing pilot cinema; keep previous complete capture')
     film={}
     # Archive titles are keyed by the provider's film ID. With very few
     # unseen IDs a direct lookup is cheaper than a full regional film list.
+    required={str(fid) for show in shows for fid in show.get('film_ids', [])}
     if archived:
-        required={str(fid) for show in shows for fid in show['film_ids']}
         missing=sorted(fid for fid in required if not archived.get(fid))
         if len(missing)<=3 and all(fid.isdecimal() for fid in missing):
             return cinema, {fid:archived[fid] for fid in required if archived.get(fid)}
     for i in range(0,len(venue_ids),PAGE_SIZE):
-        params={'country':geo['country'],'cinema_id':','.join(venue_ids[i:i+PAGE_SIZE])}
-        for x in client.pages('films',params):
+        group = venue_ids[i:i+PAGE_SIZE]
+        wanted = {str(fid) for show in shows if str(show['cinema_id']) in group
+                  for fid in show.get('film_ids', []) if not film.get(str(fid))}
+        if required and not wanted:
+            continue
+        params={'country':geo['country'],'cinema_id':','.join(group)}
+        for x in client.pages('films',params,required_ids=wanted):
             film[str(x['id'])]=x.get('title') or x.get('name')
     return cinema,film
 
@@ -157,6 +232,10 @@ def live_refresh(config):
     start=datetime.combine(today,datetime.min.time(),tzinfo=tz); end=datetime.combine(until+timedelta(days=1),datetime.min.time(),tzinfo=tz)
     geo={'country':'CA','latitude':pilot['latitude'],'longitude':pilot['longitude'],'radius_km':pilot['radius_km']}
     shows=client.pages('showtimes',dict(geo,**{'from':start.isoformat(),'to':end.isoformat()}))
+    # Discard boundary rows before they trigger otherwise unnecessary lookups.
+    if any(x.get('country','').upper() != 'CA' for x in shows):
+        raise ValueError('Out-of-scope showtime')
+    shows = [x for x in shows if start <= datetime.fromisoformat(x['starts_at']).astimezone(tz) < end]
     if not shows:raise ValueError('No pilot showtimes returned; no replacement')
     archived={}
     for p in sorted((OUT/'archive').glob('*.json'),reverse=True)[:14]:
@@ -168,10 +247,7 @@ def live_refresh(config):
     result=[]; seen=set()
     for x in shows:
         sid=str(x['id']); vid=str(x['cinema_id']); starts=x['starts_at']; ids=[str(f) for f in x['film_ids']]
-        if x.get('country','').upper() != 'CA':raise ValueError('Out-of-scope showtime')
-        starts_dt=datetime.fromisoformat(starts).astimezone(tz)
-        if not start <= starts_dt < end:continue
-        starts=starts_dt.isoformat()
+        starts=datetime.fromisoformat(starts).astimezone(tz).isoformat()
         if sid in seen:continue
         seen.add(sid)
         if vid not in cinema or not ids:raise ValueError('Missing cinema or film identifiers')
@@ -191,26 +267,31 @@ def live_refresh(config):
     if not result:raise ValueError('No in-scope showtimes; no replacement')
     write(OUT/'live.json',{'source':'Showtimes API','pilot':pilot,'captured_at':datetime.now(timezone.utc).isoformat(),'from':today.isoformat(),'through':until.isoformat(),'requests':client.calls,'showtimes':sorted(result,key=lambda x:(x['startsAt'],x['cinema'],x['id']))})
     print('Live capture:',len(result),'screenings;',client.calls,'requests',dict(client.by_endpoint))
+    return client.evidence()
 
 def refresh_if_due(config, now, force=False):
     """Prevent watchdog retries spending the first page every six hours."""
     status=OUT/'pilot-status.json'
-    saved=json.loads((OUT/'live.json').read_text())
-    captured=saved.get('captured_at')
-    age=(now-datetime.fromisoformat(captured)).total_seconds()/3600 if captured else float('inf')
-    if not force and not (age>=96 or (now.weekday() in (0,3) and age>=24)):
-        return
     if status.exists():
         last=json.loads(status.read_text())
         if last.get('retry_after') and now<datetime.fromisoformat(last['retry_after']):
             raise WeeklyAllowance('Pilot paused until '+last['retry_after']+'. No live requests made.')
+    saved=json.loads((OUT/'live.json').read_text()) if (OUT/'live.json').exists() else {}
+    captured=saved.get('captured_at')
+    age=(now-datetime.fromisoformat(captured)).total_seconds()/3600 if captured else float('inf')
+    if not force and not (age>=96 or (now.weekday() in (0,3) and age>=24)):
+        return
     try:
-        live_refresh(config)
-    except WeeklyAllowance:
-        write(status,dict(state='insufficient_weekly_allowance',attempted_at=now.isoformat(),
-                          retry_after=(now+timedelta(hours=24)).isoformat()))
+        evidence = live_refresh(config)
+    except WeeklyAllowance as error:
+        retry = now + timedelta(hours=24)
+        if error.retry_at:
+            retry = max(retry, error.retry_at + timedelta(seconds=5))
+        write(status,dict(state=error.state,attempted_at=now.isoformat(),
+                          retry_after=retry.isoformat(), **error.evidence))
+        print('Earliest Ottawa pilot retry', retry.isoformat())
         raise
-    write(status,dict(state='complete',attempted_at=now.isoformat()))
+    write(status,dict(state='complete',attempted_at=now.isoformat(), **evidence))
 
 
 def main():
@@ -218,5 +299,6 @@ def main():
     if args.scheduled_live:
         return refresh_if_due(config,datetime.now(timezone.utc),os.getenv('MANUAL_LIVE')=='true')
     if not args.live_only:archive_refresh(config['archive_start'],datetime.now(timezone.utc).date()-timedelta(days=1))
-    if args.live or args.live_only:live_refresh(config)
+    if args.live or args.live_only:
+        refresh_if_due(config,datetime.now(timezone.utc),force=True)
 if __name__=='__main__':main()
