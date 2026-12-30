@@ -178,6 +178,20 @@ async function live(){
     const future=x.showtimes.filter(s=>Date.parse(s.startsAt)>Date.now());
     const when=x.captured_at && new Date(x.captured_at).toLocaleString('en-CA',{timeZone:'America/Toronto'});
     $('live-status').textContent=when?'Saved '+when+' Ottawa time · '+x.from+' to '+x.through+(stale?' · Older capture. Check the cinema’s site.':''):'The first capture has not arrived yet.';
+    if (!future.length) {
+      // A gap in coverage cannot establish that there are no screenings in Ottawa.
+      $('live-count').textContent='Upcoming listings are unavailable.';
+      $('live-help').textContent='Check the cinema’s calendar for upcoming times. Choose Canada · Archive to see past screenings.';
+      const status=await get('./pilot-status.json').catch(()=>null);
+      const retry=Date.parse(status?.retry_after);
+      if (retry>Date.now() && Date.parse(status.attempted_at)>Date.parse(x.captured_at)
+          && ['insufficient_weekly_allowance','provider_rate_limited'].includes(status.state)) {
+        const earliest=new Date(retry).toLocaleString('en-CA',{timeZone:'America/Toronto',dateStyle:'medium',timeStyle:'short'});
+        $('live-status').textContent+=' The provider limits updates. The next check can run after '+earliest+' Ottawa time.';
+      }
+      return;
+    }
+    document.querySelector('.live-filters').hidden=false;
     const day=$('live-day'),venue=$('live-venue'),query=$('live-search'),more=$('more-live');
     option(day,'','All upcoming dates');
     for(const d of new Set(future.map(s=>s.startsAt.slice(0,10))))option(day,d,dates(d));

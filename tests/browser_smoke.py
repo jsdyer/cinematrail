@@ -99,11 +99,34 @@ def main():
                     assert '74 screenings' in p.inner_text('#archive-count')
                     assert '6:30 pm' in p.inner_text('#past')
                     assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    expired=dict(captured_at='2024-05-01T07:00:00Z',through='2024-05-07',
+                                 showtimes=[{'startsAt':'2024-05-02T12:00:00-04:00'}])
+                    expired['from']='2024-05-01'
+                    p.route('**/showtimes/live.json', lambda r:r.fulfill(json=expired))
+                    p.route('**/showtimes/pilot-status.json', lambda r:r.fulfill(json={
+                        'state':'insufficient_weekly_allowance','attempted_at':'2024-05-08T08:00:00Z',
+                        'retry_after':'2099-05-09T08:00:00Z'}))
                     p.click('#now-tab')
-                    p.wait_for_function("document.getElementById('live-status').textContent.includes('Saved')")
+                    p.wait_for_function("document.getElementById('live-status').textContent.includes('next check')")
+                    assert '2024-05-07' in p.inner_text('#live-status')
+                    assert p.locator('.live-filters').is_hidden()
+                    assert 'unavailable' in p.inner_text('#live-count')
+                    assert not p.locator('#listings .listing').count()
                     assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     p.click('#archive-tab')
                     assert p.input_value('#archive-search') == 'Halifax'
+                    p.unroute('**/showtimes/live.json')
+                    p.route('**/showtimes/live.json',lambda r:r.fulfill(json={
+                        'captured_at':'2099-05-01T07:00:00Z','from':'2099-05-01','through':'2099-05-07',
+                        'showtimes':[{'startsAt':'2099-05-03T21:00:00-04:00','cinemaId':'7',
+                                      'cinema':'Sample cinema','titles':['Example']}]}))
+                    p.reload()
+                    p.click('#now-tab')
+                    p.wait_for_selector('#listings .listing')
+                    assert p.locator('.live-filters').is_visible()
+                    assert 'Example' in p.inner_text('#listings')
+                    p.fill('#live-search','different title')
+                    assert 'No upcoming matches' in p.inner_text('#listings')
                     assert not errors, errors
                     p.close()
                     print('Browser verified at width',w)
