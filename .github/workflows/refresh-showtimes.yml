@@ -25,8 +25,27 @@ jobs:
           python-version: '3.12'
       - name: Refresh public archive
         run: python3 scripts/refresh_showtimes.py --archive-only
+      - name: Check the saved Ottawa cooldown
+        id: pause
+        if: inputs.include_live != true
+        run: |
+          python3 - <<'PYTHON'
+          from datetime import UTC, datetime
+          import os
+          from scripts.refresh_showtimes import active_pause
+
+          until = active_pause(datetime.now(UTC))
+          if until:
+              message = f"Ottawa pilot deferred until {until.isoformat()}. No live requests made. Previous capture retained."
+              print(f"::warning::{message}")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print(message, file=summary)
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("deferred=true", file=output)
+          PYTHON
       - name: Refresh live pilot on Mondays and Thursdays
         id: live
+        if: steps.pause.outputs.deferred != 'true'
         continue-on-error: true
         env:
           SHOWTIMES_API_TOKEN: ${{ secrets.SHOWTIMES_API_TOKEN }}

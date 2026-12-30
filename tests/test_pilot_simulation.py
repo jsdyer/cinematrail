@@ -171,6 +171,24 @@ class PilotSimulation(unittest.TestCase):
         self.assertNotIn('weekly_remaining',data)
         self.assertNotIn('next_credit_at',data)
 
+    def test_scheduled_pause_check_preserves_data_and_expires_at_boundary(self):
+        now = Clock.now(timezone.utc)
+        self.assertIsNone(refresh.active_pause(now))
+        status = self.root / 'pilot-status.json'
+        until = now + timedelta(hours=24)
+        refresh.write(status, dict(state='provider_rate_limited', retry_after=until.isoformat()))
+        previous = status.read_bytes()
+        self.assertEqual(refresh.active_pause(until - timedelta(seconds=1)), until)
+        self.assertIsNone(refresh.active_pause(until))
+        self.assertEqual(status.read_bytes(), previous)
+        self.assertFalse(self.snapshot.exists())
+        refresh.write(status, dict(state='complete'))
+        self.assertIsNone(refresh.active_pause(now))
+        refresh.write(status, dict(state='provider_rate_limited', retry_after='bad time'))
+        with self.assertRaises(ValueError):
+            refresh.active_pause(now)
+        self.http.assert_not_called()
+
     def test_local_manual_flags_cannot_skip_a_saved_pause(self):
         now = Clock.now(timezone.utc)
         refresh.write(self.root/'pilot-status.json', dict(

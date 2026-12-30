@@ -269,13 +269,24 @@ def live_refresh(config):
     print('Live capture:',len(result),'screenings;',client.calls,'requests',dict(client.by_endpoint))
     return client.evidence()
 
+def active_pause(now):
+    """Read the earliest allowed retry without contacting the provider."""
+    status = OUT / 'pilot-status.json'
+    if status.exists():
+        retry = json.loads(status.read_text()).get('retry_after')
+        if retry:
+            until = datetime.fromisoformat(retry)
+            if now < until:
+                return until
+    return None
+
+
 def refresh_if_due(config, now, force=False):
     """Prevent watchdog retries spending the first page every six hours."""
     status=OUT/'pilot-status.json'
-    if status.exists():
-        last=json.loads(status.read_text())
-        if last.get('retry_after') and now<datetime.fromisoformat(last['retry_after']):
-            raise WeeklyAllowance('Pilot paused until '+last['retry_after']+'. No live requests made.')
+    pause = active_pause(now)
+    if pause:
+        raise WeeklyAllowance(f'Pilot paused until {pause.isoformat()}. No live requests made.')
     saved=json.loads((OUT/'live.json').read_text()) if (OUT/'live.json').exists() else {}
     captured=saved.get('captured_at')
     age=(now-datetime.fromisoformat(captured)).total_seconds()/3600 if captured else float('inf')
