@@ -1,1 +1,1 @@
-{"attempted_at":"2026-12-30T18:03:02.810222+00:00","by_endpoint":{"showtimes":1},"next_credit_at":"2026-12-31T12:44:05.790066+00:00","requests":1,"required_remaining":66,"retry_after":"2026-12-31T18:03:02.810222+00:00","state":"insufficient_weekly_allowance","weekly_limit":200,"weekly_remaining":61}
+{"attempted_at":"2026-12-31T20:45:06.340522+00:00","by_endpoint":{"cinemas":1,"films":2,"showtimes":57},"next_credit_at":"2027-01-03T12:46:31.124857+00:00","requests":60,"state":"complete","weekly_limit":200,"weekly_remaining":132}
