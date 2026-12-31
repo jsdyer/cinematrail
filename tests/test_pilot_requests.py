@@ -80,7 +80,7 @@ class PilotRequests(unittest.TestCase):
 
     @patch.object(refresh, "urlopen")
     def test_second_limit_never_treated_as_weekly_and_per_run_cap_still_applies(self, open_url):
-        open_url.return_value = page([], 0, "more", limit=1)
+        open_url.return_value = page([{"id":1}], 0, "more", limit=1)
         client = refresh.Client("test-only", 1)
         with self.assertRaisesRegex(ValueError, 'request budget'):
             client.pages("showtimes", self.geo)

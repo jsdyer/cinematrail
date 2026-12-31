@@ -20,6 +20,8 @@ API = 'https://api.showtimes-api.com/v5/'
 PAGE_SIZE = 50  # Free plan maximum, also the maximum IDs per cinema_id filter.
 RESERVE = 2
 WEEKLY_LIMIT = 200
+MAX_CAPTURE_REQUESTS = 85  # Two full captures leave 30 calls for rolling-week overlap.
+OTTAWA = ZoneInfo('America/Toronto')
 
 def write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -106,8 +108,8 @@ def count_header(headers, key):
 
 class Client:
     def __init__(self, token, limit):
-        if type(limit) is not int or not 1 <= limit <= 65:
-            raise ValueError('Pilot budget must be between 1 and 65 requests')
+        if type(limit) is not int or not 1 <= limit <= MAX_CAPTURE_REQUESTS:
+            raise ValueError(f'Pilot budget must be between 1 and {MAX_CAPTURE_REQUESTS} requests')
         self.token=token
         self.limit=limit
         self.calls=0
@@ -177,47 +179,56 @@ class Client:
             raise ValueError(f'API returned HTTP {e.code}; keep previous complete capture') from None
 
     def pages(self, endpoint, params, *, required_ids=None):
-        cursor=None; seen=set(); rows=[]
+        cursor = None
+        seen, rows = set(), []
+        expected = None
         missing = set(required_ids or ())
         while True:
-            body=self.get(endpoint,dict(params,per_page=PAGE_SIZE,**({'cursor':cursor} if cursor else {})))
-            if not isinstance(body['data'],list): raise ValueError('Invalid page')
-            rows.extend(body['data']); cursor=body.get('meta',{}).get('next_cursor')
-            # Only metadata may stop early. Every listing page is mandatory.
-            if missing and endpoint in ('films', 'cinemas'):
-                missing.difference_update(str(row['id']) for row in body['data']
+            query = dict(params, per_page=PAGE_SIZE)
+            if cursor:
+                query['cursor'] = cursor
+            body = self.get(endpoint, query)
+            batch, meta = body.get('data'), body.get('meta')
+            if not isinstance(batch, list) or not isinstance(meta, dict) or 'next_cursor' not in meta:
+                raise ValueError('Incomplete page. Keep previous complete capture.')
+            rows.extend(batch)
+            total = meta.get('total_count')
+            if total is not None:
+                if type(total) is not int or total < 0 or (expected is not None and total != expected):
+                    raise ValueError('Invalid or changed pagination total')
+                expected = total
+            # Cinema lookup may end once every venue used by the listings is known.
+            # Both the screening list and the current film catalogue run to the end.
+            if missing and endpoint == 'cinemas':
+                missing.difference_update(str(row['id']) for row in batch
                                           if row.get('title') or row.get('name'))
                 if not missing:
                     return rows
-            if not cursor:return rows
-            if cursor in seen:raise ValueError('Repeated cursor')
+            cursor = meta['next_cursor']
+            if cursor is None:
+                if expected is not None and len({str(row['id']) for row in rows}) != expected:
+                    raise ValueError('Incomplete result set. Keep previous complete capture.')
+                return rows
+            if not batch or not isinstance(cursor, str) or not cursor:
+                raise ValueError('Invalid cursor or empty intermediate page')
+            if cursor in seen:
+                raise ValueError('Repeated cursor')
             seen.add(cursor)
 
-def pilot_metadata(client, geo, shows, archived=None):
-    # Match the same circle as the listings. Limit title pages to venues with
-    # screenings, even when those cinemas also programme films beyond this week.
-    venue_ids=sorted({str(show['cinema_id']) for show in shows})
-    cinema={str(x['id']):x for x in client.pages('cinemas',geo,required_ids=venue_ids)}
+
+def pilot_metadata(client, geo, shows):
+    venue_ids = sorted({str(show['cinema_id']) for show in shows})
+    cinema = {str(x['id']): x for x in client.pages('cinemas', geo, required_ids=venue_ids)}
     if not set(venue_ids).issubset(cinema):
         raise ValueError('Missing pilot cinema; keep previous complete capture')
-    film={}
-    # Archive titles are keyed by the provider's film ID. With very few
-    # unseen IDs a direct lookup is cheaper than a full regional film list.
-    required={str(fid) for show in shows for fid in show.get('film_ids', [])}
-    if archived:
-        missing=sorted(fid for fid in required if not archived.get(fid))
-        if len(missing)<=3 and all(fid.isdecimal() for fid in missing):
-            return cinema, {fid:archived[fid] for fid in required if archived.get(fid)}
-    for i in range(0,len(venue_ids),PAGE_SIZE):
-        group = venue_ids[i:i+PAGE_SIZE]
-        wanted = {str(fid) for show in shows if str(show['cinema_id']) in group
-                  for fid in show.get('film_ids', []) if not film.get(str(fid))}
-        if required and not wanted:
-            continue
-        params={'country':geo['country'],'cinema_id':','.join(group)}
-        for x in client.pages('films',params,required_ids=wanted):
-            film[str(x['id'])]=x.get('title') or x.get('name')
-    return cinema,film
+    # Archived names are historical. Even known film IDs can receive corrections.
+    film = {}
+    for i in range(0, len(venue_ids), PAGE_SIZE):
+        params = {'country': geo['country'], 'cinema_id': ','.join(venue_ids[i:i+PAGE_SIZE])}
+        for row in client.pages('films', params):
+            film[str(row['id'])] = row.get('title') or row.get('name')
+    return cinema, film
+
 
 def safe_url(s):
     if not isinstance(s,str):return None
@@ -228,7 +239,7 @@ def live_refresh(config):
     token=os.environ.get('SHOWTIMES_API_TOKEN')
     if not token: raise ValueError('SHOWTIMES_API_TOKEN is missing')
     client=Client(token, config['max_requests_per_refresh'])
-    pilot=config['pilot']; tz=ZoneInfo('America/Toronto'); today=datetime.now(tz).date(); until=today+timedelta(days=config['days_ahead']-1)
+    pilot=config['pilot']; tz=OTTAWA; today=datetime.now(tz).date(); until=today+timedelta(days=config['days_ahead']-1)
     start=datetime.combine(today,datetime.min.time(),tzinfo=tz); end=datetime.combine(until+timedelta(days=1),datetime.min.time(),tzinfo=tz)
     geo={'country':'CA','latitude':pilot['latitude'],'longitude':pilot['longitude'],'radius_km':pilot['radius_km']}
     shows=client.pages('showtimes',dict(geo,**{'from':start.isoformat(),'to':end.isoformat()}))
@@ -237,13 +248,7 @@ def live_refresh(config):
         raise ValueError('Out-of-scope showtime')
     shows = [x for x in shows if start <= datetime.fromisoformat(x['starts_at']).astimezone(tz) < end]
     if not shows:raise ValueError('No pilot showtimes returned; no replacement')
-    archived={}
-    for p in sorted((OUT/'archive').glob('*.json'),reverse=True)[:14]:
-        for x in json.loads(p.read_text())['titles']:
-            if x.get('title'):archived.setdefault(str(x['id']),x['title'])
-    cinema,film=pilot_metadata(client,geo,shows,archived)
-    for fid,title in archived.items():
-        if not film.get(fid):film[fid]=title
+    cinema,film=pilot_metadata(client,geo,shows)
     result=[]; seen=set()
     for x in shows:
         sid=str(x['id']); vid=str(x['cinema_id']); starts=x['starts_at']; ids=[str(f) for f in x['film_ids']]
@@ -254,6 +259,8 @@ def live_refresh(config):
         for fid in ids:
             if not film.get(fid):
                 if not fid.isdecimal():raise ValueError('Invalid film identifier')
+                # Resolve an omitted film only by its exact ID. A retired ID
+                # returns 404: abort instead of guessing a replacement title.
                 response=client.get('films/'+fid,{})
                 v=response.get('data',response)
                 if str(v.get('id'))!=fid:raise ValueError('Incorrect film ID')
@@ -261,7 +268,7 @@ def live_refresh(config):
             if not film.get(fid):raise ValueError('No title for film')
         c=cinema[vid]; title=c.get('name') or c.get('title')
         if not title:raise ValueError('Missing cinema name')
-        result.append({'id':sid,'cinemaId':vid,'cinema':title,'titles':[film[f] for f in ids],'startsAt':starts,
+        result.append({'id':sid,'cinemaId':vid,'cinema':title,'filmIds':ids,'titles':[film[f] for f in ids],'startsAt':starts,
              'booking':safe_url(x.get('booking_link')) or safe_url(x.get('listing_page_link')) or safe_url(c.get('website')),
              'lastSeen':x.get('last_seen_at'),'audio':x.get('audio_languages') or [],'subtitles':x.get('subtitle_languages') or []})
     if not result:raise ValueError('No in-scope showtimes; no replacement')
@@ -281,6 +288,19 @@ def active_pause(now):
     return None
 
 
+def live_due(now, captured):
+    """Recover missed Wednesday/Sunday runs without repeating a successful slot."""
+    if not captured:
+        return True
+    last = datetime.fromisoformat(captured)
+    local = now.astimezone(OTTAWA)
+    # The daily 18:41 UTC job lands at 13:41 or 14:41 in Ottawa.
+    slot = local.replace(hour=13, minute=0, second=0, microsecond=0)
+    while slot.weekday() not in (2, 6) or slot > local:
+        slot -= timedelta(days=1)
+    return last < slot and now - last >= timedelta(hours=48)
+
+
 def refresh_if_due(config, now, force=False):
     """Prevent watchdog retries spending the first page every six hours."""
     status=OUT/'pilot-status.json'
@@ -288,9 +308,7 @@ def refresh_if_due(config, now, force=False):
     if pause:
         raise WeeklyAllowance(f'Pilot paused until {pause.isoformat()}. No live requests made.')
     saved=json.loads((OUT/'live.json').read_text()) if (OUT/'live.json').exists() else {}
-    captured=saved.get('captured_at')
-    age=(now-datetime.fromisoformat(captured)).total_seconds()/3600 if captured else float('inf')
-    if not force and not (age>=96 or (now.weekday() in (0,3) and age>=24)):
+    if not force and not live_due(now, saved.get('captured_at')):
         return
     try:
         evidence = live_refresh(config)
@@ -301,6 +319,12 @@ def refresh_if_due(config, now, force=False):
         write(status,dict(state=error.state,attempted_at=now.isoformat(),
                           retry_after=retry.isoformat(), **error.evidence))
         print('Earliest Ottawa pilot retry', retry.isoformat())
+        raise
+    except (ValueError, OSError, KeyError, TypeError, AttributeError):
+        # A film merger or incomplete page may have already consumed most of
+        # one run. Avoid repeating the entire query on every watchdog check.
+        write(status, dict(state='incomplete_capture', attempted_at=now.isoformat(),
+                           retry_after=(now + timedelta(hours=24)).isoformat()))
         raise
     write(status,dict(state='complete',attempted_at=now.isoformat(), **evidence))
 

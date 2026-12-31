@@ -1,7 +1,7 @@
 name: Refresh cinema archive and Ottawa pilot
 on:
   schedule:
-    - cron: '41 10 * * *'
+    - cron: '41 18 * * *'
   workflow_dispatch:
     inputs:
       include_live:
@@ -43,7 +43,7 @@ jobs:
               with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                   print("deferred=true", file=output)
           PYTHON
-      - name: Refresh live pilot on Mondays and Thursdays
+      - name: Refresh Ottawa listings when due
         id: live
         if: steps.pause.outputs.deferred != 'true'
         continue-on-error: true
